@@ -1,5 +1,10 @@
-# --- Sightseeing & Route Agent (add these lines to the project's requirements.txt) ---
+# Web server (Intake agent API + frontend)
+fastapi>=0.110
+uvicorn>=0.29
+certifi>=2024.2.2
+# Shared
 pydantic>=2.5
 requests>=2.31
 python-dotenv>=1.0
+# Tests
 pytest>=7.4
