@@ -1,0 +1,1090 @@
+{
+  "_info": "Local fallback data for the Sightseeing & Route Agent. Entry costs are approximate per-person fees for Indian visitors in INR. Opening hours are only filled in where they are reasonably well known; always verify before travel. Coordinates are approximate.",
+  "destinations": {
+    "goa": {
+      "name": "Goa",
+      "aliases": [
+        "north goa",
+        "south goa",
+        "panaji",
+        "panjim"
+      ],
+      "center": [
+        15.4909,
+        73.8278
+      ],
+      "local_transport": {
+        "mode": "taxi / rented scooter",
+        "base_per_trip": 100,
+        "per_km": 18,
+        "seats_per_vehicle": 4,
+        "day_hire_per_vehicle": 2000
+      },
+      "attractions": [
+        {
+          "name": "Baga Beach",
+          "category": "beach",
+          "area": "North Goa coast",
+          "description": "Lively beach with shacks and water sports nearby.",
+          "latitude": 15.5553,
+          "longitude": 73.7517,
+          "duration_hours": 2,
+          "entry_cost_per_person": 0,
+          "best_time": "afternoon",
+          "popularity": 5
+        },
+        {
+          "name": "Calangute Beach",
+          "category": "beach",
+          "area": "North Goa coast",
+          "description": "Goa's best-known long sandy beach.",
+          "latitude": 15.5439,
+          "longitude": 73.7553,
+          "duration_hours": 2,
+          "entry_cost_per_person": 0,
+          "best_time": "any",
+          "popularity": 5
+        },
+        {
+          "name": "Anjuna Beach",
+          "category": "beach",
+          "area": "North Goa coast",
+          "description": "Rocky beach with cliffs and cafes.",
+          "latitude": 15.5733,
+          "longitude": 73.7407,
+          "duration_hours": 1.5,
+          "entry_cost_per_person": 0,
+          "best_time": "evening",
+          "popularity": 4
+        },
+        {
+          "name": "Vagator Beach and Chapora Fort",
+          "category": "history",
+          "area": "North Goa coast",
+          "description": "Short climb to a ruined Portuguese fort with sea views over Vagator Beach.",
+          "latitude": 15.606,
+          "longitude": 73.7365,
+          "duration_hours": 1.5,
+          "entry_cost_per_person": 0,
+          "best_time": "evening",
+          "popularity": 4
+        },
+        {
+          "name": "Fort Aguada",
+          "category": "history",
+          "area": "Candolim",
+          "description": "17th-century Portuguese fort and lighthouse.",
+          "latitude": 15.492,
+          "longitude": 73.7737,
+          "duration_hours": 1.5,
+          "entry_cost_per_person": 25,
+          "open_time": "09:30",
+          "close_time": "18:00",
+          "best_time": "any",
+          "popularity": 4
+        },
+        {
+          "name": "Basilica of Bom Jesus",
+          "category": "temple",
+          "area": "Old Goa",
+          "description": "UNESCO World Heritage church holding the relics of St. Francis Xavier.",
+          "latitude": 15.5009,
+          "longitude": 73.9116,
+          "duration_hours": 1,
+          "entry_cost_per_person": 0,
+          "open_time": "09:00",
+          "close_time": "18:30",
+          "best_time": "morning",
+          "popularity": 5
+        },
+        {
+          "name": "Se Cathedral",
+          "category": "history",
+          "area": "Old Goa",
+          "description": "One of Asia's largest churches, next to Bom Jesus.",
+          "latitude": 15.5039,
+          "longitude": 73.9124,
+          "duration_hours": 1,
+          "entry_cost_per_person": 0,
+          "best_time": "morning",
+          "popularity": 4
+        },
+        {
+          "name": "Fontainhas Latin Quarter walk",
+          "category": "history",
+          "area": "Panaji",
+          "description": "Colourful Portuguese-era streets in Panaji.",
+          "latitude": 15.496,
+          "longitude": 73.832,
+          "duration_hours": 1.5,
+          "entry_cost_per_person": 0,
+          "best_time": "morning",
+          "popularity": 4
+        },
+        {
+          "name": "Dona Paula viewpoint",
+          "category": "nature",
+          "area": "Panaji",
+          "description": "Headland viewpoint where two rivers meet the sea.",
+          "latitude": 15.4532,
+          "longitude": 73.804,
+          "duration_hours": 1,
+          "entry_cost_per_person": 0,
+          "best_time": "evening",
+          "popularity": 3
+        },
+        {
+          "name": "Mangueshi Temple",
+          "category": "temple",
+          "area": "Ponda",
+          "description": "Well-known Hindu temple with Goan-style architecture.",
+          "latitude": 15.444,
+          "longitude": 73.968,
+          "duration_hours": 1,
+          "entry_cost_per_person": 0,
+          "best_time": "morning",
+          "popularity": 3
+        },
+        {
+          "name": "Spice plantation tour",
+          "category": "food",
+          "area": "Ponda",
+          "description": "Guided plantation walk, usually with a Goan lunch included.",
+          "latitude": 15.403,
+          "longitude": 74.015,
+          "duration_hours": 2.5,
+          "entry_cost_per_person": 500,
+          "best_time": "morning",
+          "popularity": 3
+        },
+        {
+          "name": "Dudhsagar Falls jeep safari",
+          "category": "adventure",
+          "area": "Mollem",
+          "description": "Jeep ride through the forest to a tall waterfall. Usually closed during the monsoon.",
+          "latitude": 15.3144,
+          "longitude": 74.3143,
+          "duration_hours": 5,
+          "entry_cost_per_person": 700,
+          "best_time": "morning",
+          "popularity": 4
+        },
+        {
+          "name": "Parasailing at Calangute",
+          "category": "adventure",
+          "area": "North Goa coast",
+          "description": "Short parasailing ride from the beach.",
+          "latitude": 15.5439,
+          "longitude": 73.7553,
+          "duration_hours": 1,
+          "entry_cost_per_person": 1200,
+          "best_time": "morning",
+          "popularity": 4
+        },
+        {
+          "name": "Grande Island boat and snorkelling trip",
+          "category": "adventure",
+          "area": "Grande Island",
+          "description": "Boat trip with snorkelling and dolphin spotting.",
+          "latitude": 15.365,
+          "longitude": 73.77,
+          "duration_hours": 5,
+          "entry_cost_per_person": 1500,
+          "best_time": "morning",
+          "popularity": 3
+        },
+        {
+          "name": "Cabo de Rama cliff walk",
+          "category": "adventure",
+          "area": "South Goa",
+          "description": "Free cliff-top walk around an old fort with sea views.",
+          "latitude": 15.089,
+          "longitude": 73.919,
+          "duration_hours": 1.5,
+          "entry_cost_per_person": 0,
+          "best_time": "afternoon",
+          "popularity": 3
+        },
+        {
+          "name": "Palolem Beach",
+          "category": "beach",
+          "area": "South Goa",
+          "description": "Calm, curved beach good for kayaking.",
+          "latitude": 15.01,
+          "longitude": 74.0232,
+          "duration_hours": 2.5,
+          "entry_cost_per_person": 0,
+          "best_time": "afternoon",
+          "popularity": 4
+        },
+        {
+          "name": "Anjuna Flea Market",
+          "category": "shopping",
+          "area": "North Goa coast",
+          "description": "Weekly market for clothes, crafts and souvenirs.",
+          "latitude": 15.576,
+          "longitude": 73.742,
+          "duration_hours": 2,
+          "entry_cost_per_person": 0,
+          "open_days": [
+            "Wednesday"
+          ],
+          "best_time": "afternoon",
+          "popularity": 3
+        },
+        {
+          "name": "Arpora Saturday Night Market",
+          "category": "shopping",
+          "area": "North Goa coast",
+          "description": "Night market with food stalls and live music.",
+          "latitude": 15.564,
+          "longitude": 73.765,
+          "duration_hours": 2,
+          "entry_cost_per_person": 0,
+          "open_days": [
+            "Saturday"
+          ],
+          "best_time": "night",
+          "popularity": 3
+        },
+        {
+          "name": "Tito's Lane",
+          "category": "nightlife",
+          "area": "North Goa coast",
+          "description": "Busy street of clubs and bars in Baga.",
+          "latitude": 15.556,
+          "longitude": 73.753,
+          "duration_hours": 2.5,
+          "entry_cost_per_person": 500,
+          "best_time": "night",
+          "popularity": 4
+        },
+        {
+          "name": "Goan food trail in Panaji",
+          "category": "food",
+          "area": "Panaji",
+          "description": "Try fish thali, xacuti and bebinca at local eateries.",
+          "latitude": 15.4989,
+          "longitude": 73.8278,
+          "duration_hours": 1.5,
+          "entry_cost_per_person": 400,
+          "best_time": "evening",
+          "popularity": 3
+        }
+      ]
+    },
+    "jaipur": {
+      "name": "Jaipur",
+      "aliases": [
+        "pink city"
+      ],
+      "center": [
+        26.9124,
+        75.7873
+      ],
+      "local_transport": {
+        "mode": "auto-rickshaw / cab",
+        "base_per_trip": 80,
+        "per_km": 16,
+        "seats_per_vehicle": 4,
+        "day_hire_per_vehicle": 1800
+      },
+      "attractions": [
+        {
+          "name": "Amber Fort",
+          "category": "history",
+          "area": "Amer",
+          "description": "Hilltop Rajput fort with mirror palace.",
+          "latitude": 26.9855,
+          "longitude": 75.8513,
+          "duration_hours": 3,
+          "entry_cost_per_person": 100,
+          "open_time": "08:00",
+          "close_time": "17:30",
+          "best_time": "morning",
+          "popularity": 5
+        },
+        {
+          "name": "Jal Mahal viewpoint",
+          "category": "nature",
+          "area": "Amer road",
+          "description": "Palace in the middle of Man Sagar Lake (viewed from the shore).",
+          "latitude": 26.9535,
+          "longitude": 75.8462,
+          "duration_hours": 0.5,
+          "entry_cost_per_person": 0,
+          "best_time": "any",
+          "popularity": 4
+        },
+        {
+          "name": "Nahargarh Fort",
+          "category": "history",
+          "area": "Aravalli hills",
+          "description": "Fort on the ridge with sunset views over the city.",
+          "latitude": 26.9373,
+          "longitude": 75.8155,
+          "duration_hours": 2,
+          "entry_cost_per_person": 50,
+          "open_time": "10:00",
+          "close_time": "17:30",
+          "best_time": "afternoon",
+          "popularity": 4
+        },
+        {
+          "name": "Hawa Mahal",
+          "category": "history",
+          "area": "Old City",
+          "description": "Iconic pink 'Palace of Winds' facade.",
+          "latitude": 26.9239,
+          "longitude": 75.8267,
+          "duration_hours": 1,
+          "entry_cost_per_person": 50,
+          "open_time": "09:00",
+          "close_time": "17:00",
+          "best_time": "morning",
+          "popularity": 5
+        },
+        {
+          "name": "City Palace",
+          "category": "history",
+          "area": "Old City",
+          "description": "Royal residence and museum.",
+          "latitude": 26.9258,
+          "longitude": 75.8237,
+          "duration_hours": 2,
+          "entry_cost_per_person": 200,
+          "open_time": "09:30",
+          "close_time": "17:00",
+          "best_time": "any",
+          "popularity": 5
+        },
+        {
+          "name": "Jantar Mantar",
+          "category": "history",
+          "area": "Old City",
+          "description": "UNESCO-listed giant astronomical instruments.",
+          "latitude": 26.9248,
+          "longitude": 75.8246,
+          "duration_hours": 1,
+          "entry_cost_per_person": 50,
+          "open_time": "09:00",
+          "close_time": "16:30",
+          "best_time": "any",
+          "popularity": 4
+        },
+        {
+          "name": "Johari and Bapu Bazaar",
+          "category": "shopping",
+          "area": "Old City",
+          "description": "Markets for jewellery, textiles and mojari shoes.",
+          "latitude": 26.92,
+          "longitude": 75.828,
+          "duration_hours": 2,
+          "entry_cost_per_person": 0,
+          "best_time": "evening",
+          "popularity": 4
+        },
+        {
+          "name": "Albert Hall Museum",
+          "category": "history",
+          "area": "Ram Niwas Garden",
+          "description": "Indo-Saracenic museum building, lit up in the evening.",
+          "latitude": 26.9116,
+          "longitude": 75.8195,
+          "duration_hours": 1.5,
+          "entry_cost_per_person": 40,
+          "open_time": "09:00",
+          "close_time": "17:00",
+          "best_time": "any",
+          "popularity": 4
+        },
+        {
+          "name": "Birla Mandir",
+          "category": "temple",
+          "area": "Moti Doongri",
+          "description": "White marble Lakshmi Narayan temple.",
+          "latitude": 26.8921,
+          "longitude": 75.8155,
+          "duration_hours": 1,
+          "entry_cost_per_person": 0,
+          "best_time": "evening",
+          "popularity": 3
+        },
+        {
+          "name": "Galta Ji (Monkey Temple)",
+          "category": "temple",
+          "area": "Galta hills",
+          "description": "Temple complex with natural springs in the hills.",
+          "latitude": 26.9165,
+          "longitude": 75.8586,
+          "duration_hours": 1.5,
+          "entry_cost_per_person": 0,
+          "best_time": "morning",
+          "popularity": 3
+        },
+        {
+          "name": "Patrika Gate",
+          "category": "history",
+          "area": "Jawahar Circle",
+          "description": "Colourful painted gateway, popular for photos.",
+          "latitude": 26.8417,
+          "longitude": 75.803,
+          "duration_hours": 0.5,
+          "entry_cost_per_person": 0,
+          "best_time": "morning",
+          "popularity": 3
+        },
+        {
+          "name": "Chokhi Dhani village dinner",
+          "category": "food",
+          "area": "Tonk Road",
+          "description": "Rajasthani village-themed dinner with folk performances.",
+          "latitude": 26.7672,
+          "longitude": 75.8358,
+          "duration_hours": 3,
+          "entry_cost_per_person": 1100,
+          "best_time": "night",
+          "popularity": 4
+        },
+        {
+          "name": "Old City street food walk",
+          "category": "food",
+          "area": "Old City",
+          "description": "Pyaaz kachori, ghewar and lassi at well-known stalls.",
+          "latitude": 26.922,
+          "longitude": 75.824,
+          "duration_hours": 1.5,
+          "entry_cost_per_person": 300,
+          "best_time": "evening",
+          "popularity": 4
+        },
+        {
+          "name": "Hot air balloon ride",
+          "category": "adventure",
+          "area": "Amer",
+          "description": "Early-morning balloon flight over the forts (expensive).",
+          "latitude": 26.98,
+          "longitude": 75.85,
+          "duration_hours": 3,
+          "entry_cost_per_person": 12000,
+          "best_time": "morning",
+          "popularity": 3
+        },
+        {
+          "name": "Amer village jeep trail",
+          "category": "adventure",
+          "area": "Amer",
+          "description": "Jeep trail around Amer's back lanes and stepwells.",
+          "latitude": 26.988,
+          "longitude": 75.856,
+          "duration_hours": 2,
+          "entry_cost_per_person": 600,
+          "best_time": "afternoon",
+          "popularity": 2
+        },
+        {
+          "name": "Panna Meena ka Kund stepwell",
+          "category": "history",
+          "area": "Amer",
+          "description": "Geometric stepwell close to Amber Fort.",
+          "latitude": 26.9868,
+          "longitude": 75.8558,
+          "duration_hours": 0.5,
+          "entry_cost_per_person": 0,
+          "best_time": "any",
+          "popularity": 3
+        }
+      ]
+    },
+    "delhi": {
+      "name": "Delhi",
+      "aliases": [
+        "new delhi",
+        "old delhi",
+        "ncr"
+      ],
+      "center": [
+        28.6139,
+        77.209
+      ],
+      "local_transport": {
+        "mode": "metro / cab",
+        "base_per_trip": 100,
+        "per_km": 15,
+        "seats_per_vehicle": 4,
+        "day_hire_per_vehicle": 2000
+      },
+      "attractions": [
+        {
+          "name": "Red Fort",
+          "category": "history",
+          "area": "Old Delhi",
+          "description": "Mughal fort and museum complex.",
+          "latitude": 28.6562,
+          "longitude": 77.241,
+          "duration_hours": 2,
+          "entry_cost_per_person": 50,
+          "open_time": "09:30",
+          "close_time": "16:30",
+          "closed_days": [
+            "Monday"
+          ],
+          "best_time": "morning",
+          "popularity": 5
+        },
+        {
+          "name": "Jama Masjid",
+          "category": "temple",
+          "area": "Old Delhi",
+          "description": "India's largest mosque, with a minaret view.",
+          "latitude": 28.6507,
+          "longitude": 77.2334,
+          "duration_hours": 1,
+          "entry_cost_per_person": 0,
+          "best_time": "morning",
+          "popularity": 4
+        },
+        {
+          "name": "Chandni Chowk food and market walk",
+          "category": "food",
+          "area": "Old Delhi",
+          "description": "Parathas, jalebis and chaat in historic lanes.",
+          "latitude": 28.6506,
+          "longitude": 77.2303,
+          "duration_hours": 2,
+          "entry_cost_per_person": 300,
+          "best_time": "afternoon",
+          "popularity": 5
+        },
+        {
+          "name": "India Gate and Kartavya Path",
+          "category": "history",
+          "area": "Central Delhi",
+          "description": "War memorial and boulevard, best in the evening.",
+          "latitude": 28.6129,
+          "longitude": 77.2295,
+          "duration_hours": 1,
+          "entry_cost_per_person": 0,
+          "best_time": "evening",
+          "popularity": 5
+        },
+        {
+          "name": "National Museum",
+          "category": "history",
+          "area": "Central Delhi",
+          "description": "Large collection covering 5,000 years of Indian history.",
+          "latitude": 28.6118,
+          "longitude": 77.2195,
+          "duration_hours": 2,
+          "entry_cost_per_person": 20,
+          "open_time": "10:00",
+          "close_time": "18:00",
+          "closed_days": [
+            "Monday"
+          ],
+          "best_time": "any",
+          "popularity": 3
+        },
+        {
+          "name": "Gurudwara Bangla Sahib",
+          "category": "temple",
+          "area": "Central Delhi",
+          "description": "Sikh shrine with a sacred pool and free community kitchen.",
+          "latitude": 28.6264,
+          "longitude": 77.2091,
+          "duration_hours": 1,
+          "entry_cost_per_person": 0,
+          "best_time": "any",
+          "popularity": 4
+        },
+        {
+          "name": "Connaught Place",
+          "category": "shopping",
+          "area": "Central Delhi",
+          "description": "Colonial-era shopping and cafe circle.",
+          "latitude": 28.6315,
+          "longitude": 77.2167,
+          "duration_hours": 1.5,
+          "entry_cost_per_person": 0,
+          "best_time": "evening",
+          "popularity": 4
+        },
+        {
+          "name": "Humayun's Tomb",
+          "category": "history",
+          "area": "Nizamuddin",
+          "description": "UNESCO-listed Mughal garden tomb.",
+          "latitude": 28.5933,
+          "longitude": 77.2507,
+          "duration_hours": 1.5,
+          "entry_cost_per_person": 40,
+          "best_time": "morning",
+          "popularity": 5
+        },
+        {
+          "name": "Lodhi Garden",
+          "category": "nature",
+          "area": "Lodhi Road",
+          "description": "Park with 15th-century tombs, good for a walk.",
+          "latitude": 28.5931,
+          "longitude": 77.2197,
+          "duration_hours": 1,
+          "entry_cost_per_person": 0,
+          "best_time": "morning",
+          "popularity": 3
+        },
+        {
+          "name": "Lotus Temple",
+          "category": "temple",
+          "area": "South Delhi",
+          "description": "Bahai House of Worship shaped like a lotus.",
+          "latitude": 28.5535,
+          "longitude": 77.2588,
+          "duration_hours": 1,
+          "entry_cost_per_person": 0,
+          "closed_days": [
+            "Monday"
+          ],
+          "best_time": "any",
+          "popularity": 4
+        },
+        {
+          "name": "Akshardham Temple",
+          "category": "temple",
+          "area": "East Delhi",
+          "description": "Huge temple complex (phones not allowed inside).",
+          "latitude": 28.6127,
+          "longitude": 77.2773,
+          "duration_hours": 3,
+          "entry_cost_per_person": 0,
+          "closed_days": [
+            "Monday"
+          ],
+          "best_time": "afternoon",
+          "popularity": 5
+        },
+        {
+          "name": "Qutub Minar",
+          "category": "history",
+          "area": "Mehrauli",
+          "description": "73-metre brick minaret from the 12th century.",
+          "latitude": 28.5245,
+          "longitude": 77.1855,
+          "duration_hours": 1.5,
+          "entry_cost_per_person": 40,
+          "best_time": "any",
+          "popularity": 5
+        },
+        {
+          "name": "Hauz Khas Village",
+          "category": "nightlife",
+          "area": "South Delhi",
+          "description": "Lake, ruins, cafes and bars.",
+          "latitude": 28.5535,
+          "longitude": 77.194,
+          "duration_hours": 2.5,
+          "entry_cost_per_person": 600,
+          "best_time": "night",
+          "popularity": 4
+        },
+        {
+          "name": "Dilli Haat INA",
+          "category": "shopping",
+          "area": "South Delhi",
+          "description": "Open-air crafts bazaar with food stalls from every state.",
+          "latitude": 28.5733,
+          "longitude": 77.2075,
+          "duration_hours": 2,
+          "entry_cost_per_person": 30,
+          "best_time": "evening",
+          "popularity": 4
+        }
+      ]
+    },
+    "mumbai": {
+      "name": "Mumbai",
+      "aliases": [
+        "bombay"
+      ],
+      "center": [
+        18.975,
+        72.8258
+      ],
+      "local_transport": {
+        "mode": "local train / cab",
+        "base_per_trip": 100,
+        "per_km": 18,
+        "seats_per_vehicle": 4,
+        "day_hire_per_vehicle": 2200
+      },
+      "attractions": [
+        {
+          "name": "Gateway of India",
+          "category": "history",
+          "area": "Colaba",
+          "description": "Waterfront arch facing the Arabian Sea.",
+          "latitude": 18.922,
+          "longitude": 72.8347,
+          "duration_hours": 1,
+          "entry_cost_per_person": 0,
+          "best_time": "morning",
+          "popularity": 5
+        },
+        {
+          "name": "Elephanta Caves ferry trip",
+          "category": "history",
+          "area": "Elephanta Island",
+          "description": "Rock-cut cave temples; includes the ferry from the Gateway.",
+          "latitude": 18.9633,
+          "longitude": 72.9315,
+          "duration_hours": 4.5,
+          "entry_cost_per_person": 300,
+          "open_time": "09:00",
+          "close_time": "17:00",
+          "closed_days": [
+            "Monday"
+          ],
+          "best_time": "morning",
+          "popularity": 4
+        },
+        {
+          "name": "Colaba Causeway",
+          "category": "shopping",
+          "area": "Colaba",
+          "description": "Street shopping for clothes and accessories.",
+          "latitude": 18.915,
+          "longitude": 72.825,
+          "duration_hours": 1.5,
+          "entry_cost_per_person": 0,
+          "best_time": "afternoon",
+          "popularity": 4
+        },
+        {
+          "name": "Chhatrapati Shivaji Maharaj Vastu Sangrahalaya",
+          "category": "history",
+          "area": "Fort",
+          "description": "Major art and history museum.",
+          "latitude": 18.9269,
+          "longitude": 72.8326,
+          "duration_hours": 2,
+          "entry_cost_per_person": 150,
+          "open_time": "10:15",
+          "close_time": "18:00",
+          "best_time": "any",
+          "popularity": 4
+        },
+        {
+          "name": "Chhatrapati Shivaji Terminus (outside view)",
+          "category": "history",
+          "area": "Fort",
+          "description": "UNESCO-listed Victorian Gothic railway station.",
+          "latitude": 18.9398,
+          "longitude": 72.8355,
+          "duration_hours": 0.5,
+          "entry_cost_per_person": 0,
+          "best_time": "any",
+          "popularity": 4
+        },
+        {
+          "name": "Crawford Market",
+          "category": "shopping",
+          "area": "Fort",
+          "description": "Historic covered market.",
+          "latitude": 18.9474,
+          "longitude": 72.8343,
+          "duration_hours": 1,
+          "entry_cost_per_person": 0,
+          "best_time": "morning",
+          "popularity": 3
+        },
+        {
+          "name": "Marine Drive",
+          "category": "nature",
+          "area": "Churchgate",
+          "description": "Seafront promenade, the 'Queen's Necklace' at night.",
+          "latitude": 18.944,
+          "longitude": 72.823,
+          "duration_hours": 1.5,
+          "entry_cost_per_person": 0,
+          "best_time": "evening",
+          "popularity": 5
+        },
+        {
+          "name": "Haji Ali Dargah",
+          "category": "temple",
+          "area": "Worli",
+          "description": "Shrine on an islet reached by a causeway at low tide.",
+          "latitude": 18.9827,
+          "longitude": 72.8089,
+          "duration_hours": 1,
+          "entry_cost_per_person": 0,
+          "best_time": "any",
+          "popularity": 4
+        },
+        {
+          "name": "Siddhivinayak Temple",
+          "category": "temple",
+          "area": "Prabhadevi",
+          "description": "Famous Ganesh temple.",
+          "latitude": 19.0169,
+          "longitude": 72.8302,
+          "duration_hours": 1,
+          "entry_cost_per_person": 0,
+          "best_time": "morning",
+          "popularity": 4
+        },
+        {
+          "name": "Mahalaxmi Dhobi Ghat (viewpoint)",
+          "category": "history",
+          "area": "Mahalaxmi",
+          "description": "Huge open-air laundry seen from the bridge.",
+          "latitude": 18.9827,
+          "longitude": 72.826,
+          "duration_hours": 0.5,
+          "entry_cost_per_person": 0,
+          "best_time": "morning",
+          "popularity": 3
+        },
+        {
+          "name": "Bandra Bandstand and Carter Road",
+          "category": "nature",
+          "area": "Bandra",
+          "description": "Seaside walk with cafes.",
+          "latitude": 19.0436,
+          "longitude": 72.8195,
+          "duration_hours": 1.5,
+          "entry_cost_per_person": 0,
+          "best_time": "evening",
+          "popularity": 3
+        },
+        {
+          "name": "Juhu Beach street food",
+          "category": "food",
+          "area": "Juhu",
+          "description": "Pav bhaji, bhel puri and gola by the sea.",
+          "latitude": 19.0988,
+          "longitude": 72.8267,
+          "duration_hours": 1.5,
+          "entry_cost_per_person": 250,
+          "best_time": "evening",
+          "popularity": 4
+        },
+        {
+          "name": "Juhu Beach",
+          "category": "beach",
+          "area": "Juhu",
+          "description": "Busy city beach, best at sunset.",
+          "latitude": 19.099,
+          "longitude": 72.8265,
+          "duration_hours": 1,
+          "entry_cost_per_person": 0,
+          "best_time": "evening",
+          "popularity": 4
+        },
+        {
+          "name": "Kanheri Caves, Sanjay Gandhi National Park",
+          "category": "nature",
+          "area": "Borivali",
+          "description": "Forest park with ancient Buddhist caves.",
+          "latitude": 19.2147,
+          "longitude": 72.9106,
+          "duration_hours": 3.5,
+          "entry_cost_per_person": 100,
+          "closed_days": [
+            "Monday"
+          ],
+          "best_time": "morning",
+          "popularity": 3
+        },
+        {
+          "name": "Lower Parel bars and cafes",
+          "category": "nightlife",
+          "area": "Lower Parel",
+          "description": "Mill-compound area with pubs and live music.",
+          "latitude": 18.998,
+          "longitude": 72.827,
+          "duration_hours": 2.5,
+          "entry_cost_per_person": 800,
+          "best_time": "night",
+          "popularity": 3
+        }
+      ]
+    },
+    "manali": {
+      "name": "Manali",
+      "aliases": [
+        "kullu manali",
+        "kullu"
+      ],
+      "center": [
+        32.2432,
+        77.1892
+      ],
+      "local_transport": {
+        "mode": "taxi",
+        "base_per_trip": 150,
+        "per_km": 22,
+        "seats_per_vehicle": 4,
+        "day_hire_per_vehicle": 2500
+      },
+      "attractions": [
+        {
+          "name": "Hadimba Devi Temple",
+          "category": "temple",
+          "area": "Dhungri",
+          "description": "Wooden pagoda-style temple in a cedar forest.",
+          "latitude": 32.2484,
+          "longitude": 77.1806,
+          "duration_hours": 1,
+          "entry_cost_per_person": 0,
+          "best_time": "morning",
+          "popularity": 5
+        },
+        {
+          "name": "Old Manali cafes walk",
+          "category": "food",
+          "area": "Old Manali",
+          "description": "Village lanes with riverside cafes.",
+          "latitude": 32.256,
+          "longitude": 77.178,
+          "duration_hours": 2,
+          "entry_cost_per_person": 400,
+          "best_time": "afternoon",
+          "popularity": 4
+        },
+        {
+          "name": "Manu Temple",
+          "category": "temple",
+          "area": "Old Manali",
+          "description": "Temple to the sage Manu above Old Manali.",
+          "latitude": 32.257,
+          "longitude": 77.177,
+          "duration_hours": 0.5,
+          "entry_cost_per_person": 0,
+          "best_time": "morning",
+          "popularity": 3
+        },
+        {
+          "name": "Mall Road",
+          "category": "shopping",
+          "area": "Manali town",
+          "description": "Main street for woollens and local snacks.",
+          "latitude": 32.2432,
+          "longitude": 77.1892,
+          "duration_hours": 1.5,
+          "entry_cost_per_person": 0,
+          "best_time": "evening",
+          "popularity": 4
+        },
+        {
+          "name": "Van Vihar",
+          "category": "nature",
+          "area": "Manali town",
+          "description": "Deodar forest park beside the Beas river.",
+          "latitude": 32.242,
+          "longitude": 77.188,
+          "duration_hours": 1,
+          "entry_cost_per_person": 20,
+          "best_time": "afternoon",
+          "popularity": 3
+        },
+        {
+          "name": "Vashisht hot springs and temple",
+          "category": "temple",
+          "area": "Vashisht",
+          "description": "Natural hot water springs at an old temple.",
+          "latitude": 32.265,
+          "longitude": 77.188,
+          "duration_hours": 1.5,
+          "entry_cost_per_person": 0,
+          "best_time": "morning",
+          "popularity": 4
+        },
+        {
+          "name": "Jogini Waterfall trek",
+          "category": "nature",
+          "area": "Vashisht",
+          "description": "Easy-moderate walk to a waterfall from Vashisht.",
+          "latitude": 32.28,
+          "longitude": 77.189,
+          "duration_hours": 3,
+          "entry_cost_per_person": 0,
+          "best_time": "morning",
+          "popularity": 4
+        },
+        {
+          "name": "Solang Valley",
+          "category": "nature",
+          "area": "Solang",
+          "description": "Meadow valley; snow in winter.",
+          "latitude": 32.316,
+          "longitude": 77.157,
+          "duration_hours": 2.5,
+          "entry_cost_per_person": 0,
+          "best_time": "morning",
+          "popularity": 5
+        },
+        {
+          "name": "Paragliding at Solang",
+          "category": "adventure",
+          "area": "Solang",
+          "description": "Tandem paragliding flight (weather dependent).",
+          "latitude": 32.317,
+          "longitude": 77.156,
+          "duration_hours": 1.5,
+          "entry_cost_per_person": 2500,
+          "best_time": "morning",
+          "popularity": 4
+        },
+        {
+          "name": "Atal Tunnel and Sissu",
+          "category": "nature",
+          "area": "Lahaul",
+          "description": "Drive through the high-altitude tunnel to Sissu village and waterfall.",
+          "latitude": 32.48,
+          "longitude": 77.12,
+          "duration_hours": 5,
+          "entry_cost_per_person": 0,
+          "best_time": "morning",
+          "popularity": 4
+        },
+        {
+          "name": "River rafting on the Beas",
+          "category": "adventure",
+          "area": "Kullu",
+          "description": "White-water rafting stretch near Kullu (seasonal).",
+          "latitude": 32.01,
+          "longitude": 77.13,
+          "duration_hours": 2,
+          "entry_cost_per_person": 800,
+          "best_time": "afternoon",
+          "popularity": 3
+        },
+        {
+          "name": "Naggar Castle",
+          "category": "history",
+          "area": "Naggar",
+          "description": "Old stone-and-wood castle with valley views.",
+          "latitude": 32.117,
+          "longitude": 77.164,
+          "duration_hours": 1.5,
+          "entry_cost_per_person": 30,
+          "best_time": "afternoon",
+          "popularity": 3
+        },
+        {
+          "name": "Old Manali live music cafes",
+          "category": "nightlife",
+          "area": "Old Manali",
+          "description": "Cafes with bonfires and live music in season.",
+          "latitude": 32.2565,
+          "longitude": 77.1785,
+          "duration_hours": 2,
+          "entry_cost_per_person": 500,
+          "best_time": "night",
+          "popularity": 3
+        }
+      ]
+    }
+  }
+}
