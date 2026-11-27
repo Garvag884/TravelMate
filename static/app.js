@@ -33,6 +33,17 @@ function renderState(state) {
   $('stateJson').textContent = JSON.stringify(state, null, 2);
   const pill = $('readyPill'); pill.textContent = state.ready_for_planning ? 'READY FOR NEXT AGENTS' : 'NEEDS YOUR INPUT'; pill.classList.toggle('ready', state.ready_for_planning);
   $('result').classList.remove('hidden');
+  const transportPreview = $('transportPreview');
+  if (c.destination) {
+    const route = c.origin ? `${c.origin} → ${c.destination}` : `Destination: ${c.destination}`;
+    const timing = c.duration_days ? `${c.duration_days} days` : (c.start_date ? `Starting ${formatDate(c.start_date)}` : 'Dates to confirm');
+    const travelers = `${c.group_size || 1} traveler${(c.group_size || 1) === 1 ? '' : 's'}`;
+    const budget = c.budget_total ? `Budget ${c.budget_currency} ${Number(c.budget_total).toLocaleString()}` : 'Budget to confirm';
+    $('handoffSummary').textContent = `${route} · ${timing} · ${travelers} · ${budget}. The next agent will use these constraints to compare options.`;
+    transportPreview.classList.remove('hidden');
+  } else {
+    transportPreview.classList.add('hidden');
+  }
 }
 async function parseRequest() {
   const request = input.value.trim();
