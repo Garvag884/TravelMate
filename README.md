@@ -133,3 +133,19 @@ Sightseeing and before Budget, so the totals always match the final days.
 - Every decision goes to the chat, e.g. "Day 2 (85% chance of rain, 14 mm): swapped the plans for days 2 and 3…".
 - Needs a start date. Forecasts reach 16 days ahead: later trips get "check again closer to the trip",
   and if Open-Meteo doesn't answer the plan stays as it was.
+
+## Destinations covered
+
+- **49 curated destinations, 476 places** in `data/attractions.json`, each with coordinates, area, approximate
+  entry fee for Indian visitors, best time of day and, where well known, opening hours and weekly closures.
+  Covers Rajasthan, the Himalaya, Kerala, Tamil Nadu, Karnataka, the Northeast, the metros, Andaman and more.
+- **Any other place** falls back to OpenStreetMap: well-known places first (those with a Wikipedia link), no
+  random restaurants or memorial stones, and interests rank places rather than filtering everything else out.
+  If coverage is thin and AI is configured (`AI_ENABLED=true`, `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`, the same
+  settings as Intake), the AI suggests places, which are checked on the map. Only then do general ideas appear.
+- **`data/cities.json`**: 129 Indian cities with coordinates and other spellings (Bombay, Vizag, Trivandrum…).
+  Intake uses it to recognise places, and Transport & Stay uses it before Nominatim, so routes work when the free
+  map services are busy and "Kochi" never becomes Kōchi, Japan. If the routing service is down, the road distance
+  is estimated (straight line + 30%) and labelled.
+- The day planner tries every order of a day's stops when one would miss its closing time, lets sunrise
+  trips (Tiger Hill, Varanasi boat ride) start early, and drops a stop you didn't ask for before one you did.

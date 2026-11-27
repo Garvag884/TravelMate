@@ -1,0 +1,720 @@
+{
+ "_info": "Approximate city centres used when the free map services are busy or a name is ambiguous. Checked before Nominatim for these Indian cities.",
+ "cities": {
+  "Agartala": {
+   "lat": 23.8315,
+   "lon": 91.2868,
+   "aliases": []
+  },
+  "Agra": {
+   "lat": 27.1767,
+   "lon": 78.0081,
+   "aliases": []
+  },
+  "Ahmedabad": {
+   "lat": 23.0225,
+   "lon": 72.5714,
+   "aliases": [
+    "amdavad"
+   ]
+  },
+  "Aizawl": {
+   "lat": 23.7271,
+   "lon": 92.7176,
+   "aliases": []
+  },
+  "Ajmer": {
+   "lat": 26.4499,
+   "lon": 74.6399,
+   "aliases": []
+  },
+  "Aligarh": {
+   "lat": 27.8974,
+   "lon": 78.088,
+   "aliases": []
+  },
+  "Alleppey": {
+   "lat": 9.4981,
+   "lon": 76.3388,
+   "aliases": [
+    "alappuzha"
+   ]
+  },
+  "Alwar": {
+   "lat": 27.553,
+   "lon": 76.6346,
+   "aliases": []
+  },
+  "Ambala": {
+   "lat": 30.3782,
+   "lon": 76.7767,
+   "aliases": []
+  },
+  "Amritsar": {
+   "lat": 31.634,
+   "lon": 74.8723,
+   "aliases": []
+  },
+  "Aurangabad": {
+   "lat": 19.8762,
+   "lon": 75.3433,
+   "aliases": [
+    "chhatrapati sambhajinagar"
+   ]
+  },
+  "Ayodhya": {
+   "lat": 26.7922,
+   "lon": 82.1998,
+   "aliases": []
+  },
+  "Bareilly": {
+   "lat": 28.367,
+   "lon": 79.4304,
+   "aliases": []
+  },
+  "Belagavi": {
+   "lat": 15.8497,
+   "lon": 74.4977,
+   "aliases": [
+    "belgaum"
+   ]
+  },
+  "Bengaluru": {
+   "lat": 12.9716,
+   "lon": 77.5946,
+   "aliases": [
+    "bangalore"
+   ]
+  },
+  "Bhopal": {
+   "lat": 23.2599,
+   "lon": 77.4126,
+   "aliases": []
+  },
+  "Bhubaneswar": {
+   "lat": 20.2961,
+   "lon": 85.8245,
+   "aliases": []
+  },
+  "Bhuj": {
+   "lat": 23.242,
+   "lon": 69.6669,
+   "aliases": []
+  },
+  "Bikaner": {
+   "lat": 28.0229,
+   "lon": 73.3119,
+   "aliases": []
+  },
+  "Bodh Gaya": {
+   "lat": 24.6961,
+   "lon": 84.9869,
+   "aliases": []
+  },
+  "Chandigarh": {
+   "lat": 30.7333,
+   "lon": 76.7794,
+   "aliases": []
+  },
+  "Chennai": {
+   "lat": 13.0827,
+   "lon": 80.2707,
+   "aliases": [
+    "madras"
+   ]
+  },
+  "Chittorgarh": {
+   "lat": 24.8887,
+   "lon": 74.6269,
+   "aliases": []
+  },
+  "Coimbatore": {
+   "lat": 11.0168,
+   "lon": 76.9558,
+   "aliases": []
+  },
+  "Cuttack": {
+   "lat": 20.4625,
+   "lon": 85.883,
+   "aliases": []
+  },
+  "Dalhousie": {
+   "lat": 32.5387,
+   "lon": 75.971,
+   "aliases": []
+  },
+  "Darjeeling": {
+   "lat": 27.041,
+   "lon": 88.2663,
+   "aliases": []
+  },
+  "Dehradun": {
+   "lat": 30.3165,
+   "lon": 78.0322,
+   "aliases": []
+  },
+  "Delhi": {
+   "lat": 28.6139,
+   "lon": 77.209,
+   "aliases": [
+    "new delhi"
+   ]
+  },
+  "Dharamshala": {
+   "lat": 32.219,
+   "lon": 76.3234,
+   "aliases": [
+    "mcleodganj"
+   ]
+  },
+  "Dwarka": {
+   "lat": 22.2442,
+   "lon": 68.9685,
+   "aliases": []
+  },
+  "Gandhinagar": {
+   "lat": 23.2156,
+   "lon": 72.6369,
+   "aliases": []
+  },
+  "Gangtok": {
+   "lat": 27.3389,
+   "lon": 88.6065,
+   "aliases": []
+  },
+  "Gaya": {
+   "lat": 24.7914,
+   "lon": 85.0002,
+   "aliases": []
+  },
+  "Goa": {
+   "lat": 15.4909,
+   "lon": 73.8278,
+   "aliases": [
+    "panaji"
+   ]
+  },
+  "Gokarna": {
+   "lat": 14.5479,
+   "lon": 74.3188,
+   "aliases": []
+  },
+  "Gorakhpur": {
+   "lat": 26.7606,
+   "lon": 83.3732,
+   "aliases": []
+  },
+  "Gurugram": {
+   "lat": 28.4595,
+   "lon": 77.0266,
+   "aliases": [
+    "gurgaon"
+   ]
+  },
+  "Guwahati": {
+   "lat": 26.1445,
+   "lon": 91.7362,
+   "aliases": []
+  },
+  "Gwalior": {
+   "lat": 26.2183,
+   "lon": 78.1828,
+   "aliases": []
+  },
+  "Hampi": {
+   "lat": 15.335,
+   "lon": 76.46,
+   "aliases": []
+  },
+  "Haridwar": {
+   "lat": 29.9457,
+   "lon": 78.1642,
+   "aliases": []
+  },
+  "Hubli": {
+   "lat": 15.3647,
+   "lon": 75.124,
+   "aliases": [
+    "hubballi"
+   ]
+  },
+  "Hyderabad": {
+   "lat": 17.385,
+   "lon": 78.4867,
+   "aliases": [
+    "secunderabad"
+   ]
+  },
+  "Imphal": {
+   "lat": 24.817,
+   "lon": 93.9368,
+   "aliases": []
+  },
+  "Indore": {
+   "lat": 22.7196,
+   "lon": 75.8577,
+   "aliases": []
+  },
+  "Jabalpur": {
+   "lat": 23.1815,
+   "lon": 79.9864,
+   "aliases": []
+  },
+  "Jaipur": {
+   "lat": 26.9124,
+   "lon": 75.7873,
+   "aliases": []
+  },
+  "Jaisalmer": {
+   "lat": 26.9157,
+   "lon": 70.9083,
+   "aliases": []
+  },
+  "Jalandhar": {
+   "lat": 31.326,
+   "lon": 75.5762,
+   "aliases": []
+  },
+  "Jammu": {
+   "lat": 32.7266,
+   "lon": 74.857,
+   "aliases": []
+  },
+  "Jamshedpur": {
+   "lat": 22.8046,
+   "lon": 86.2029,
+   "aliases": []
+  },
+  "Jhansi": {
+   "lat": 25.4484,
+   "lon": 78.5685,
+   "aliases": []
+  },
+  "Jodhpur": {
+   "lat": 26.2389,
+   "lon": 73.0243,
+   "aliases": []
+  },
+  "Kanpur": {
+   "lat": 26.4499,
+   "lon": 80.3319,
+   "aliases": []
+  },
+  "Kanyakumari": {
+   "lat": 8.0883,
+   "lon": 77.5385,
+   "aliases": []
+  },
+  "Kasauli": {
+   "lat": 30.901,
+   "lon": 76.965,
+   "aliases": []
+  },
+  "Kasol": {
+   "lat": 32.01,
+   "lon": 77.315,
+   "aliases": []
+  },
+  "Katra": {
+   "lat": 32.9916,
+   "lon": 74.9319,
+   "aliases": []
+  },
+  "Khajuraho": {
+   "lat": 24.8318,
+   "lon": 79.9199,
+   "aliases": []
+  },
+  "Kochi": {
+   "lat": 9.9312,
+   "lon": 76.2673,
+   "aliases": [
+    "cochin",
+    "ernakulam",
+    "kerala"
+   ]
+  },
+  "Kodaikanal": {
+   "lat": 10.2381,
+   "lon": 77.4892,
+   "aliases": []
+  },
+  "Kohima": {
+   "lat": 25.6751,
+   "lon": 94.1086,
+   "aliases": []
+  },
+  "Kolkata": {
+   "lat": 22.5726,
+   "lon": 88.3639,
+   "aliases": [
+    "calcutta"
+   ]
+  },
+  "Kollam": {
+   "lat": 8.8932,
+   "lon": 76.6141,
+   "aliases": []
+  },
+  "Kota": {
+   "lat": 25.2138,
+   "lon": 75.8648,
+   "aliases": []
+  },
+  "Kovalam": {
+   "lat": 8.4004,
+   "lon": 76.9787,
+   "aliases": []
+  },
+  "Kozhikode": {
+   "lat": 11.2588,
+   "lon": 75.7804,
+   "aliases": [
+    "calicut"
+   ]
+  },
+  "Leh": {
+   "lat": 34.1526,
+   "lon": 77.5771,
+   "aliases": [
+    "ladakh"
+   ]
+  },
+  "Lonavala": {
+   "lat": 18.7546,
+   "lon": 73.4062,
+   "aliases": []
+  },
+  "Lucknow": {
+   "lat": 26.8467,
+   "lon": 80.9462,
+   "aliases": []
+  },
+  "Ludhiana": {
+   "lat": 30.901,
+   "lon": 75.8573,
+   "aliases": []
+  },
+  "Madurai": {
+   "lat": 9.9252,
+   "lon": 78.1198,
+   "aliases": []
+  },
+  "Mahabaleshwar": {
+   "lat": 17.9237,
+   "lon": 73.6586,
+   "aliases": []
+  },
+  "Manali": {
+   "lat": 32.2432,
+   "lon": 77.1892,
+   "aliases": []
+  },
+  "Mangaluru": {
+   "lat": 12.9141,
+   "lon": 74.856,
+   "aliases": [
+    "mangalore"
+   ]
+  },
+  "Mathura": {
+   "lat": 27.4924,
+   "lon": 77.6737,
+   "aliases": []
+  },
+  "Meerut": {
+   "lat": 28.9845,
+   "lon": 77.7064,
+   "aliases": []
+  },
+  "Mount Abu": {
+   "lat": 24.5926,
+   "lon": 72.7156,
+   "aliases": []
+  },
+  "Mumbai": {
+   "lat": 19.076,
+   "lon": 72.8777,
+   "aliases": [
+    "bombay"
+   ]
+  },
+  "Munnar": {
+   "lat": 10.0889,
+   "lon": 77.0595,
+   "aliases": []
+  },
+  "Mussoorie": {
+   "lat": 30.4598,
+   "lon": 78.0644,
+   "aliases": []
+  },
+  "Mysuru": {
+   "lat": 12.2958,
+   "lon": 76.6394,
+   "aliases": [
+    "mysore"
+   ]
+  },
+  "Nagpur": {
+   "lat": 21.1458,
+   "lon": 79.0882,
+   "aliases": []
+  },
+  "Nainital": {
+   "lat": 29.3919,
+   "lon": 79.4542,
+   "aliases": []
+  },
+  "Nashik": {
+   "lat": 19.9975,
+   "lon": 73.7898,
+   "aliases": []
+  },
+  "Navi Mumbai": {
+   "lat": 19.033,
+   "lon": 73.0297,
+   "aliases": []
+  },
+  "Noida": {
+   "lat": 28.5355,
+   "lon": 77.391,
+   "aliases": []
+  },
+  "Ooty": {
+   "lat": 11.4102,
+   "lon": 76.695,
+   "aliases": [
+    "udhagamandalam"
+   ]
+  },
+  "Orchha": {
+   "lat": 25.3519,
+   "lon": 78.64,
+   "aliases": []
+  },
+  "Patiala": {
+   "lat": 30.3398,
+   "lon": 76.3869,
+   "aliases": []
+  },
+  "Patna": {
+   "lat": 25.5941,
+   "lon": 85.1376,
+   "aliases": []
+  },
+  "Port Blair": {
+   "lat": 11.6234,
+   "lon": 92.7265,
+   "aliases": [
+    "andaman"
+   ]
+  },
+  "Prayagraj": {
+   "lat": 25.4358,
+   "lon": 81.8463,
+   "aliases": [
+    "allahabad"
+   ]
+  },
+  "Puducherry": {
+   "lat": 11.9416,
+   "lon": 79.8083,
+   "aliases": [
+    "pondicherry",
+    "pondy"
+   ]
+  },
+  "Pune": {
+   "lat": 18.5204,
+   "lon": 73.8567,
+   "aliases": [
+    "poona"
+   ]
+  },
+  "Puri": {
+   "lat": 19.8135,
+   "lon": 85.8312,
+   "aliases": []
+  },
+  "Pushkar": {
+   "lat": 26.4897,
+   "lon": 74.5511,
+   "aliases": []
+  },
+  "Raipur": {
+   "lat": 21.2514,
+   "lon": 81.6296,
+   "aliases": []
+  },
+  "Rajkot": {
+   "lat": 22.3039,
+   "lon": 70.8022,
+   "aliases": []
+  },
+  "Rameswaram": {
+   "lat": 9.2876,
+   "lon": 79.3129,
+   "aliases": []
+  },
+  "Ranchi": {
+   "lat": 23.3441,
+   "lon": 85.3096,
+   "aliases": []
+  },
+  "Ranthambore": {
+   "lat": 26.0173,
+   "lon": 76.5026,
+   "aliases": [
+    "sawai madhopur"
+   ]
+  },
+  "Rishikesh": {
+   "lat": 30.0869,
+   "lon": 78.2676,
+   "aliases": []
+  },
+  "Salem": {
+   "lat": 11.6643,
+   "lon": 78.146,
+   "aliases": []
+  },
+  "Shillong": {
+   "lat": 25.5788,
+   "lon": 91.8933,
+   "aliases": []
+  },
+  "Shimla": {
+   "lat": 31.1048,
+   "lon": 77.1734,
+   "aliases": []
+  },
+  "Shirdi": {
+   "lat": 19.7645,
+   "lon": 74.4762,
+   "aliases": []
+  },
+  "Siliguri": {
+   "lat": 26.7271,
+   "lon": 88.3953,
+   "aliases": []
+  },
+  "Somnath": {
+   "lat": 20.888,
+   "lon": 70.4012,
+   "aliases": []
+  },
+  "Srinagar": {
+   "lat": 34.0837,
+   "lon": 74.7973,
+   "aliases": [
+    "kashmir"
+   ]
+  },
+  "Surat": {
+   "lat": 21.1702,
+   "lon": 72.8311,
+   "aliases": []
+  },
+  "Thane": {
+   "lat": 19.2183,
+   "lon": 72.9781,
+   "aliases": []
+  },
+  "Thanjavur": {
+   "lat": 10.787,
+   "lon": 79.1378,
+   "aliases": []
+  },
+  "Thiruvananthapuram": {
+   "lat": 8.5241,
+   "lon": 76.9366,
+   "aliases": [
+    "trivandrum"
+   ]
+  },
+  "Thrissur": {
+   "lat": 10.5276,
+   "lon": 76.2144,
+   "aliases": []
+  },
+  "Tiruchirappalli": {
+   "lat": 10.7905,
+   "lon": 78.7047,
+   "aliases": [
+    "trichy"
+   ]
+  },
+  "Tirupati": {
+   "lat": 13.6288,
+   "lon": 79.4192,
+   "aliases": []
+  },
+  "Udaipur": {
+   "lat": 24.5854,
+   "lon": 73.7125,
+   "aliases": []
+  },
+  "Udupi": {
+   "lat": 13.3409,
+   "lon": 74.7421,
+   "aliases": []
+  },
+  "Ujjain": {
+   "lat": 23.1765,
+   "lon": 75.7885,
+   "aliases": []
+  },
+  "Vadodara": {
+   "lat": 22.3072,
+   "lon": 73.1812,
+   "aliases": [
+    "baroda"
+   ]
+  },
+  "Varanasi": {
+   "lat": 25.3176,
+   "lon": 82.9739,
+   "aliases": [
+    "banaras",
+    "benaras",
+    "kashi"
+   ]
+  },
+  "Varkala": {
+   "lat": 8.7379,
+   "lon": 76.7163,
+   "aliases": []
+  },
+  "Vijayawada": {
+   "lat": 16.5062,
+   "lon": 80.648,
+   "aliases": []
+  },
+  "Visakhapatnam": {
+   "lat": 17.6868,
+   "lon": 83.2185,
+   "aliases": [
+    "vizag"
+   ]
+  },
+  "Vrindavan": {
+   "lat": 27.565,
+   "lon": 77.6593,
+   "aliases": []
+  },
+  "Wayanad": {
+   "lat": 11.6854,
+   "lon": 76.132,
+   "aliases": []
+  },
+  "Coorg": {
+   "lat": 12.4244,
+   "lon": 75.7382,
+   "aliases": [
+    "kodagu",
+    "madikeri"
+   ]
+  }
+ }
+}

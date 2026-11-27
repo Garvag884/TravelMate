@@ -5,7 +5,10 @@ Any monetary values returned here are explicitly illustrative planning estimates
 """
 from __future__ import annotations
 
+import json
 import math
+import re
+from pathlib import Path
 import os
 import threading
 import time
@@ -81,6 +84,57 @@ def geocode(place: str) -> dict | None:
         return result[0] if result else None
 
     return _cached_json(key, fetch)
+
+
+_CITIES_FILE = Path(__file__).resolve().parents[2] / "data" / "cities.json"
+_known_cache: dict | None = None
+
+
+def known_place(place: str) -> dict | None:
+    """Built-in coordinates for common Indian cities and curated destinations.
+
+    Checked before Nominatim: it is instant, works when the free map services are busy, and avoids
+    look-alike names abroad (e.g. "Kochi" in Kerala, not Kōchi in Japan).
+    """
+    global _known_cache
+    name = re.sub(r"\s+", " ", (place or "").strip(" ,.").casefold())
+    name = re.sub(r",?\s*(india|bharat)$", "", name).strip()
+    if not name:
+        return None
+    try:
+        from agents.sightseeing import load_destination
+        curated = load_destination(name)
+    except Exception:  # noqa: BLE001 - optional helper
+        curated = None
+    if curated:
+        lat, lon = curated["center"]
+        return {"lat": str(lat), "lon": str(lon), "display_name": f"{curated['name']}, India", "source": "built_in"}
+    if _known_cache is None:
+        try:
+            cities = json.loads(_CITIES_FILE.read_text(encoding="utf-8"))["cities"]
+        except (OSError, ValueError, KeyError):
+            cities = {}
+        _known_cache = {}
+        for city, info in cities.items():
+            for alias in [city, *info.get("aliases", [])]:
+                _known_cache[alias.casefold()] = (city, info["lat"], info["lon"])
+    hit = _known_cache.get(name)
+    if not hit:
+        return None
+    city, lat, lon = hit
+    return {"lat": str(lat), "lon": str(lon), "display_name": f"{city}, India", "source": "built_in"}
+
+
+def locate(place: str) -> dict | None:
+    """Known city first, then OpenStreetMap Nominatim."""
+    return known_place(place) or geocode(place)
+
+
+def approximate_route(origin: dict, destination: dict) -> dict:
+    """Straight-line distance x 1.3 for winding roads, at about 45 km/h door to door. Used only when OSRM is down."""
+    lat1, lon1, lat2, lon2 = map(math.radians, (float(origin["lat"]), float(origin["lon"]), float(destination["lat"]), float(destination["lon"])))
+    km = 2 * 6371 * math.asin(math.sqrt(math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2)) * 1.3
+    return {"distance": km * 1000, "duration": km / 45 * 3600, "approximate": True}
 
 
 def driving_route(origin: dict, destination: dict) -> dict | None:
@@ -205,8 +259,8 @@ def transport_stay_agent(trip: dict | TransportStayRequest) -> dict:
         "Stay amounts are sample INR nightly rates by accommodation category, not property quotes.",
     ]
     try:
-        origin = geocode(request.origin)
-        destination = geocode(request.destination)
+        origin = locate(request.origin)
+        destination = locate(request.destination)
         if not origin or not destination:
             missing = [name for name, value in (("origin", origin), ("destination", destination)) if not value]
             return TransportStayResult(
@@ -221,7 +275,10 @@ def transport_stay_agent(trip: dict | TransportStayRequest) -> dict:
             route = driving_route(origin, stay_search_point(request.destination, destination))
         except requests.RequestException as exc:
             route = None
-            notes.append(f"Driving route service is temporarily unavailable ({type(exc).__name__}); stay lookup will continue.")
+            notes.append(f"Driving route service is temporarily unavailable ({type(exc).__name__}).")
+        if route is None:
+            route = approximate_route(origin, stay_search_point(request.destination, destination))
+            notes.append("Road distance is approximate (straight line + 30%) because the routing service didn't answer.")
         distance_km = round(float(route["distance"]) / 1000, 1) if route else None
         duration_minutes = round(float(route["duration"]) / 60) if route else None
         if route is None:

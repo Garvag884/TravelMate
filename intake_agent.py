@@ -43,11 +43,29 @@ INTEREST_TERMS = {
 }
 
 
+# Common Indian starting cities and stops that aren't in the curated sightseeing data, so they're still
+# recognised in lowercase or without "from"/"to" (e.g. "shimla 3 days from chandigarh").
+EXTRA_PLACES = """Agartala Ajmer Aligarh Allahabad Prayagraj Alwar Ambala Amravati Anand Aurangabad Ayodhya Bareilly Belagavi Belgaum
+Bharuch Bhavnagar Bhilai Bhopal Bhuj Bikaner Bodh Gaya Bilaspur Chittorgarh Coimbatore Cuttack Dalhousie Dehradun Dhanbad
+Dibrugarh Durgapur Dwarka Ernakulam Faridabad Gandhinagar Gaya Ghaziabad Gorakhpur Guntur Gurugram Gurgaon Guwahati Gwalior
+Hubli Imphal Indore Itanagar Jabalpur Jalandhar Jammu Jamshedpur Jhansi Kanpur Kanyakumari Kasauli Kasol Katra Kohima Kollam
+Kota Kovalam Kozhikode Calicut Kurnool Ludhiana Mangaluru Mangalore Mathura Meerut Mirzapur Moradabad Mussoorie Nagpur Nashik
+Navi Mumbai Noida Ooty Orchha Palakkad Panipat Patiala Patna Ranchi Rajkot Rameswaram Ranthambore Raipur Rourkela Saharanpur
+Salem Shirdi Siliguri Solapur Somnath Spiti Surat Thane Thanjavur Thiruvananthapuram Trivandrum Thrissur Tiruchirappalli Trichy
+Tirupati Tirunelveli Udupi Ujjain Vadodara Baroda Varkala Vellore Vijayawada Visakhapatnam Vizag Vrindavan Wayanad Warangal
+Kathmandu Pokhara Thimphu Colombo Dubai Singapore Bangkok Phuket Bali Kuala Lumpur Maldives London Paris""".split("\n")
+EXTRA_PLACES = [w for line in EXTRA_PLACES for w in __import__("re").findall(r"[A-Z][a-z]+(?: [A-Z][a-z]+)?", line)]
+MULTI_WORD = {"Bodh Gaya", "Navi Mumbai", "Kuala Lumpur"}
+EXTRA_PLACES = sorted({p for p in EXTRA_PLACES if " " not in p or p in MULTI_WORD} |
+                      {w for p in EXTRA_PLACES if " " in p and p not in MULTI_WORD for w in p.split()})
+
+
 def _clean_place(value: str) -> str:
     value = re.sub(r"\s+", " ", value.strip(" ,.;:!?\"'"))
-    value = re.split(r"\b(?:for|during|with|on|budget|spend|travel|trip|people|person|travellers?|travelers?|and we|we love|i love)\b", value, maxsplit=1, flags=re.I)[0]
+    value = re.split(r"\b(?:for|during|with|on|budget|spend|travel|trip|people|person|travellers?|travelers?|family|friends|couple|and we|we love|i love)\b|\d", value, maxsplit=1, flags=re.I)[0]
     value = re.sub(r"\s+(?:weekend|getaway|holiday|vacation|trip)$", "", value, flags=re.I)
-    return value.strip(" ,.;:!?\"'")
+    value = value.strip(" ,.;:!?\"'")
+    return value.title() if value.islower() else value
 
 
 def _known_places(request_text: str) -> tuple[str | None, str | None]:
@@ -58,6 +76,14 @@ def _known_places(request_text: str) -> tuple[str | None, str | None]:
     except (OSError, ValueError, KeyError):
         return None, None
     aliases = []
+    try:  # built-in city list shared with Transport & Stay (names and alternative spellings)
+        cities = json.loads((data_file.parent / "cities.json").read_text(encoding="utf-8"))["cities"]
+        for city, info in cities.items():
+            aliases.append((city.casefold(), city))
+            aliases.extend((alias, city) for alias in info.get("aliases", []))
+    except (OSError, ValueError, KeyError):
+        pass
+    aliases.extend((name.casefold(), name) for name in EXTRA_PLACES)  # after the city list, so "vizag" -> Visakhapatnam
     for key, item in destinations.items():
         aliases.append((key, item.get("name", key)))
         aliases.extend((alias, item.get("name", key)) for alias in item.get("aliases", []))
@@ -71,17 +97,25 @@ def _known_places(request_text: str) -> tuple[str | None, str | None]:
                 matches.append((match.start(), match.end(), canonical))
     matches.sort()
     origin = destination = None
+    origin_at = None
     for start, end, place in matches:
         prefix = request_text[:start]
         if re.search(r"\b(?:from|leaving from|starting from|departing from)\s*$", prefix, re.I):
-            origin = place
-        elif re.search(r"\b(?:to|in|around)\s*$", prefix, re.I):
+            origin, origin_at = place, start
+        elif re.search(r"\b(?:to|in|around|visit|visiting|explore|exploring|see)\s*$", prefix, re.I):
             destination = place
-    if len(matches) == 1 and not (origin or destination):
-        destination = matches[0][2]
-    if not destination and len(matches) >= 2:
-        destination = matches[-1][2]
-        origin = origin or matches[0][2]
+    if destination and not origin:
+        dest_at = next(m[0] for m in matches if m[2] == destination)
+        before = [m for m in matches if m[0] < dest_at and m[2] != destination]
+        if before and re.match(r"^\s*(?:to|-|→)\s*$", request_text[before[-1][1]:dest_at][:6] or "", re.I) or \
+                (before and re.search(r"\bto\s*$", request_text[before[-1][1]:dest_at], re.I)):
+            origin = before[-1][2]
+    others = [m for m in matches if m[0] != origin_at]
+    if not destination and others:
+        # "Shimla 3 days from Chandigarh": the place that isn't the origin is where they're going
+        destination = (others[0] if origin else others[-1])[2]
+        if not origin and len(matches) >= 2:
+            origin = matches[0][2]
     return origin, destination
 
 
@@ -161,12 +195,16 @@ def _parse_local_request(request_text: str) -> dict:
         assumptions.append("End date derived from the stated trip length.")
 
     group_size = 1
-    group = re.search(r"\b(?:for|with|group of|party of)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:people|persons|travellers?|travelers?|adults|friends|of us)\b", text, re.I)
+    group = re.search(r"\b(?:for|with|group of|party of|family of|team of)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:people|persons|travellers?|travelers?|adults|friends|of us)\b", text, re.I)
     if not group:
         group = re.search(r"\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:people|persons|travellers?|travelers?|adults|friends)\b", text, re.I)
+    if not group:
+        group = re.search(r"\b(?:family|group|team|gang) of\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b", text, re.I)
     if group:
         token = group.group(1).casefold()
         group_size = int(token) if token.isdigit() else NUMBER_WORDS[token]
+    elif re.search(r"\b(?:a couple|my (?:wife|husband|partner|girlfriend|boyfriend)|honeymoon|the two of us|both of us)\b", text, re.I):
+        group_size = 2
 
     budget_total = None
     currency = "INR"

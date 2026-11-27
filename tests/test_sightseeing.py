@@ -280,7 +280,7 @@ def test_missing_optional_fields_are_fine():
 # 6. API failure and local fallback
 # =========================================================================
 def test_ai_failure_uses_generic_fallback():
-    r = sightseeing_agent({**GOA, "destination": "Hampi"}, ai_provider=BrokenAI())
+    r = sightseeing_agent({**GOA, "destination": "Badami"}, ai_provider=BrokenAI())
     assert r["status"] == "ok"
     assert r["data_source"] == "generic_fallback"
     assert all_activities(r)
@@ -288,25 +288,25 @@ def test_ai_failure_uses_generic_fallback():
 
 
 @pytest.mark.parametrize("reply", [
-    "Sure! Here are some great places to visit in Hampi...",   # no JSON at all
+    "Sure! Here are some great places to visit in Badami...",   # no JSON at all
     '{"attractions": [ {"name": "Broken", ',                   # cut-off JSON
     '{"attractions": []}',                                      # empty list
     '{"attractions": [{"category": "history"}]}',               # missing name
     '{"places": [{"name": "X", "category": "history"}]}',       # wrong key
 ])
 def test_malformed_ai_reply_uses_fallback(reply):
-    r = sightseeing_agent({**GOA, "destination": "Hampi"}, ai_provider=FakeAI(reply))
+    r = sightseeing_agent({**GOA, "destination": "Badami"}, ai_provider=FakeAI(reply))
     assert r["status"] == "ok"
     assert r["data_source"] == "generic_fallback"
 
 
 def test_no_ai_configured_uses_fallback():
-    r = sightseeing_agent({**GOA, "destination": "Hampi"}, ai_provider=NoAIProvider())
+    r = sightseeing_agent({**GOA, "destination": "Badami"}, ai_provider=NoAIProvider())
     assert r["data_source"] == "generic_fallback"
 
 
 def test_valid_ai_reply_is_used_and_coordinates_are_not_trusted():
-    r = sightseeing_agent({**GOA, "destination": "Hampi", "days": 2}, ai_provider=FakeAI(GOOD_AI_REPLY))
+    r = sightseeing_agent({**GOA, "destination": "Badami", "days": 2}, ai_provider=FakeAI(GOOD_AI_REPLY))
     assert r["data_source"] == "ai_generated (fake)"
     names = {a["name"] for a in all_activities(r)}
     assert "Virupaksha Temple" in names
@@ -317,9 +317,9 @@ def test_valid_ai_reply_is_used_and_coordinates_are_not_trusted():
 def test_geocoder_fills_coordinates_for_ai_places():
     class FakeGeocoder:
         def geocode(self, query):
-            return {"Hampi": (15.335, 76.46)}.get(query, (15.33, 76.46))
+            return {"Badami": (15.335, 76.46)}.get(query, (15.33, 76.46))
 
-    r = sightseeing_agent({**GOA, "destination": "Hampi", "days": 2}, ai_provider=FakeAI(GOOD_AI_REPLY),
+    r = sightseeing_agent({**GOA, "destination": "Badami", "days": 2}, ai_provider=FakeAI(GOOD_AI_REPLY),
                           geocoder=FakeGeocoder())
     assert all(a["latitude"] is not None for a in all_activities(r))
 
@@ -398,7 +398,7 @@ REQUIRED_ACTIVITY = {"name", "category", "description", "estimated_duration_hour
                      "estimated_local_transport_cost", "latitude", "longitude", "start_time", "end_time"}
 
 
-@pytest.mark.parametrize("state", [GOA, {**GOA, "destination": "Hampi"}, {"days": 1}])
+@pytest.mark.parametrize("state", [GOA, {**GOA, "destination": "Badami"}, {"days": 1}])
 def test_output_is_json_and_matches_schema(state):
     r = sightseeing_agent(state)
     text = json.dumps(r)                      # must not raise

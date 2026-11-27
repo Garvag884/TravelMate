@@ -363,83 +363,113 @@ def load_destination(name: str) -> Optional[dict]:
     return None
 
 
+OSM_GOOD_HISTORIC = {"castle", "fort", "palace", "monument", "ruins", "archaeological_site", "city_gate",
+                     "citywalls", "temple", "monastery", "manor", "tomb", "mosque", "church", "stepwell", "memorial"}
+OSM_SKIP_WORDS = re.compile(r"\b(atm|bank|school|college|hospital|clinic|office|police|petrol|bus stop|parking|"
+                            r"toilet|apartment|society|pvt|ltd|hotel|lodge|guest ?house)\b", re.I)
+OSM_TYPE_DEFAULTS = {  # (hours, typical fee per person in INR) when OSM has nothing better
+    "museum": (1.5, 50), "gallery": (1, 30), "zoo": (2.5, 60), "aquarium": (1.5, 150), "theme_park": (4, 800),
+    "viewpoint": (0.75, 0), "attraction": (1.5, 0), "beach": (2, 0), "park": (1, 20),
+    "castle": (2, 50), "fort": (2, 50), "palace": (1.5, 100), "ruins": (1.5, 25), "archaeological_site": (1.5, 25),
+    "monument": (1, 25), "place_of_worship": (1, 0), "food": (1.5, 300),
+}
+
+
 def openstreetmap_attractions(destination: str, center: Tuple[float, float], interests: List[str]) -> List[Attraction]:
-    """Fetch named nearby visitor POIs from Overpass, without requiring an API key."""
+    """Find well-known visitor places near the destination from OpenStreetMap (Overpass, no API key).
+
+    Ranking favours places with a Wikipedia/Wikidata link (a good sign that visitors actually go there),
+    then tourist tags. Restaurants only appear when the traveller asked for food, and minor features
+    (memorial stones, office buildings, unnamed parks) are skipped. Interests rank places; they don't filter
+    everything else out, so a beach-lover in a city without beaches still gets a full plan.
+    """
     lat, lon = center
-    radius = 8000
+    r = 15000
+    around = f"(around:{r},{lat},{lon})"
+    food = "food" in interests
     query = (
-        "[out:json][timeout:20];("
-        f"nwr[\"tourism\"~\"^(attraction|museum|viewpoint|gallery|zoo|aquarium|artwork|theme_park|beach)$\"](around:{radius},{lat},{lon});"
-        f"nwr[\"historic\"](around:{radius},{lat},{lon});"
-        f"nwr[\"leisure\"=\"park\"](around:{radius},{lat},{lon});"
-        f"nwr[\"natural\"=\"beach\"](around:{radius},{lat},{lon});"
-        f"nwr[\"amenity\"=\"place_of_worship\"](around:{radius},{lat},{lon});"
-        f"nwr[\"amenity\"~\"^(restaurant|cafe|food_court)$\"](around:{radius},{lat},{lon});"
-        ");out center body 100;"
+        "[out:json][timeout:25];("
+        f"nwr[\"tourism\"~\"^(attraction|museum|viewpoint|gallery|zoo|aquarium|theme_park)$\"][\"name\"]{around};"
+        f"nwr[\"historic\"~\"^({'|'.join(sorted(OSM_GOOD_HISTORIC))})$\"][\"name\"]{around};"
+        f"nwr[\"natural\"~\"^(beach|waterfall|peak)$\"][\"name\"]{around};"
+        f"nwr[\"leisure\"~\"^(park|garden|nature_reserve)$\"][\"name\"][\"wikidata\"]{around};"
+        f"nwr[\"amenity\"=\"place_of_worship\"][\"name\"][\"wikidata\"]{around};"
+        f"nwr[\"shop\"=\"mall\"][\"name\"][\"wikidata\"]{around};"
+        f"nwr[\"amenity\"=\"marketplace\"][\"name\"]{around};"
+        + (f"nwr[\"amenity\"~\"^(restaurant|cafe|food_court)$\"][\"name\"][\"wikidata\"]{around};" if food else "")
+        + ");out center tags 300;"
     )
-    cache_key = f"sightseeing:{lat:.4f}:{lon:.4f}"
+    cache_key = f"sightseeing2:{lat:.3f}:{lon:.3f}:{int(food)}"
     try:
-        elements = cached_data(cache_key, lambda: overpass_json(query, timeout=8).get("elements", []))
+        elements = cached_data(cache_key, lambda: overpass_json(query, timeout=20).get("elements", []))
     except (requests.RequestException, ValueError, TypeError):
         return []
 
-    pool = []
-    selected = set(interests)
+    wanted = set(interests)
+    scored = []
     seen = set()
     for element in elements:
         tags = element.get("tags") or {}
-        name = (tags.get("name") or "").strip()
-        if not name or name.casefold() in seen:
+        name = (tags.get("name:en") or tags.get("name") or "").strip()
+        key = re.sub(r"[^a-z0-9]", "", name.casefold())
+        if not name or key in seen or len(name) < 3 or OSM_SKIP_WORDS.search(name):
             continue
-        tourism = tags.get("tourism", "")
-        historic = tags.get("historic", "")
-        amenity = tags.get("amenity", "")
-        natural = tags.get("natural", "")
-        if natural == "beach" or tourism == "beach":
-            category = "beach"
+        tourism, historic = tags.get("tourism", ""), tags.get("historic", "")
+        amenity, natural, leisure = tags.get("amenity", ""), tags.get("natural", ""), tags.get("leisure", "")
+        notable = bool(tags.get("wikidata") or tags.get("wikipedia"))
+        if historic == "memorial" and not notable:
+            continue
+        if natural == "beach":
+            category, kind = "beach", "beach"
         elif amenity in {"restaurant", "cafe", "food_court"}:
-            category = "food"
-        elif amenity == "place_of_worship":
+            if not (food and notable):
+                continue  # only well-known eateries, and only for food lovers
+            category, kind = "food", "food"
+        elif amenity == "marketplace" or tags.get("shop") == "mall":
+            category, kind = "shopping", "attraction"
+        elif amenity == "place_of_worship" or historic in {"temple", "monastery", "mosque", "church"}:
             religion = tags.get("religion", "").casefold()
-            category = "temple" if religion in {"hindu", "buddhist", "jain", "sikh"} or "temple" in name.casefold() else "history"
-        elif historic or tourism in {"museum", "gallery", "artwork"}:
-            category = "history"
-        elif tags.get("leisure") == "park" or natural or tourism in {"zoo", "aquarium", "viewpoint"}:
-            category = "nature"
-        elif tourism in {"attraction", "theme_park"}:
-            category = "nature"
+            category = "temple" if religion in {"hindu", "buddhist", "jain", "sikh"} or re.search(r"temple|mandir|math|gompa|monastery", name, re.I) else "history"
+            kind = "place_of_worship"
+        elif historic or tourism in {"museum", "gallery"}:
+            category, kind = "history", historic if historic in OSM_TYPE_DEFAULTS else (tourism or "monument")
+        elif tourism == "theme_park":
+            category, kind = "adventure", "theme_park"
+        elif natural == "peak":
+            category, kind = "adventure", "viewpoint"
+        elif leisure or natural or tourism in {"zoo", "aquarium", "viewpoint", "attraction"}:
+            category, kind = "nature", tourism or ("park" if leisure else "attraction")
         else:
-            continue
-        if selected and category not in selected:
             continue
         point = element.get("center") or element
         try:
             point_lat, point_lon = float(point["lat"]), float(point["lon"])
         except (KeyError, TypeError, ValueError):
             continue
-        area = tags.get("addr:suburb") or tags.get("addr:neighbourhood") or tags.get("addr:district") or "Nearby"
-        kind = tourism or historic or tags.get("leisure") or amenity or natural
-        description = tags.get("description") or f"OpenStreetMap lists this as {kind.replace('_', ' ')}."
+        hours, fee = OSM_TYPE_DEFAULTS.get(kind, (1.5, 0))
         try:
-            hours = float(tags.get("duration", 1.5))
+            hours = min(6.0, max(0.5, float(tags["duration"]))) if "duration" in tags else hours
         except (TypeError, ValueError):
-            hours = 1.5
-        hours = min(6.0, max(0.5, hours))
-        pool.append(Attraction(
-            name=name,
-            category=category,
-            area=area,
-            description=description[:240],
-            latitude=point_lat,
-            longitude=point_lon,
-            duration_hours=hours,
-            # OSM rarely has reliable entry prices. Zero here means omitted, not free.
-            entry_cost_per_person=0,
-            best_time="any",
-            popularity=4 if tourism in {"attraction", "museum", "viewpoint"} or historic else 3,
-        ))
-        seen.add(name.casefold())
-    return pool
+            pass
+        fee_tag = str(tags.get("fee", "")).casefold()
+        if fee_tag in {"no", "free", "0"}:
+            fee = 0
+        score = (3 if notable else 0) + (2 if tourism in {"attraction", "museum", "viewpoint"} else 0) \
+            + (1 if historic in {"fort", "castle", "palace", "archaeological_site"} else 0) \
+            + (2 if category in wanted else 0) - min(2.0, haversine_km(center, (point_lat, point_lon)) / 8)
+        popularity = 5 if notable and score >= 4 else 4 if notable or score >= 3 else 3
+        area = tags.get("addr:suburb") or tags.get("addr:neighbourhood") or tags.get("addr:city") or destination
+        description = tags.get("description") or tags.get("description:en") or (
+            f"{kind.replace('_', ' ').capitalize()} listed on OpenStreetMap" + (" with a Wikipedia entry." if notable else "."))
+        scored.append((score, Attraction(
+            name=name, category=category, area=area, description=description[:240],
+            latitude=point_lat, longitude=point_lon, duration_hours=hours,
+            entry_cost_per_person=fee, best_time="any", popularity=popularity)))
+        seen.add(key)
+    scored.sort(key=lambda x: -x[0])
+    pool = [a for _, a in scored[:45]]
+    # Too few well-known places means OSM coverage is thin here; let the next source try instead.
+    return pool if sum(1 for a in pool if a.popularity >= 4) >= 3 else []
 
 
 # =============================================================================
@@ -787,7 +817,23 @@ def available_on(a: Attraction, day_date: Optional[date]) -> Tuple[bool, str]:
 
 
 def schedule_day(items: List[Attraction], pace: str, day_date: Optional[date]):
-    """Gives times to each stop. Returns (scheduled [(attraction, start, end)], dropped [(attraction, reason)], lunch)."""
+    """Gives times to each stop. Returns (scheduled [(attraction, start, end)], dropped [(attraction, reason)], lunch).
+
+    If a stop would miss its closing time in the planned order, it also tries that stop earlier in the day
+    and keeps whichever order fits more stops (ties keep the shorter-route order).
+    """
+    best = _schedule_in_order(items, pace, day_date)
+    if any("closes at" in reason for _, reason in best[1]) and len(items) <= 5:
+        for order in itertools.permutations(items):  # at most 120 tries, usually 6-24
+            trial = _schedule_in_order(list(order), pace, day_date)
+            if len(trial[0]) > len(best[0]):
+                best = trial
+                if not best[1]:
+                    break
+    return best
+
+
+def _schedule_in_order(items: List[Attraction], pace: str, day_date: Optional[date]):
     s = PACE_SETTINGS[pace]
     now, used_hours, lunch = to_minutes(s["day_start"]), 0.0, None
     scheduled, dropped = [], []
@@ -807,12 +853,24 @@ def schedule_day(items: List[Attraction], pace: str, day_date: Optional[date]):
             t = max(t, 19 * 60 + 30)
         if a.open_time:
             t = max(t, to_minutes(a.open_time))
+            if not scheduled and a.close_time and to_minutes(a.close_time) <= 11 * 60 \
+                    and to_minutes(a.close_time) > to_minutes(a.open_time):
+                t = to_minutes(a.open_time)  # sunrise boat, dawn market: an early start is the point
         if lunch is None and scheduled and t >= 12 * 60 and a.category != "food":
             lunch_start = max(earliest, 12 * 60)   # use free time in the gap if there is any
             lunch = (lunch_start, lunch_start + 60)
             t = max(t, lunch_start + 60)
         end = t + a.duration_hours * 60
-        if a.close_time and end > to_minutes(a.close_time):
+        close = None
+        if a.close_time:
+            close = to_minutes(a.close_time)
+            if a.open_time and close <= to_minutes(a.open_time):
+                close += 24 * 60  # open past midnight, e.g. a night market 20:00-01:00
+        if close is not None and end > close and lunch is None and t > earliest:
+            # the preferred time of day was too late; try the earliest time it's open instead
+            t = max(earliest, to_minutes(a.open_time) if a.open_time else earliest)
+            end = t + a.duration_hours * 60
+        if close is not None and end > close:
             dropped.append((a, f"{a.name} closes at {a.close_time}, not enough time left that day"))
             continue
         if end > 23 * 60:
@@ -944,9 +1002,21 @@ def sightseeing_agent(trip_state: dict, ai_provider: Optional[AIProvider] = None
         day_date = state.start_date + timedelta(days=i - 1) if state.start_date else None
         base = center or _centroid(group)
         scheduled, dropped, lunch = schedule_day(order_day(group, base), pace, day_date)
+        # A place the traveller asked for (by interest) beats one they didn't: swap them if that makes it fit.
+        for want, _ in [d for d in dropped if d[0].category in interests and "closes at" in d[1]]:
+            extras = sorted((a for a, _, _ in scheduled if a.category not in interests), key=lambda a: a.popularity)
+            for extra in extras:
+                trial = [a for a, _, _ in scheduled if a is not extra] + [want]
+                t_sched, t_drop, t_lunch = schedule_day(order_day(trial, base), pace, day_date)
+                if len(t_sched) == len(scheduled) and not t_drop:
+                    notes.append(f"Day {i}: kept {want.name} (you asked for {want.category}) and moved {extra.name} to the ideas list.")
+                    dropped = [d for d in dropped if d[0] is not want] + [(extra, f"{extra.name} made room for {want.name}")]
+                    scheduled, lunch = t_sched, t_lunch
+                    break
         alternatives = []
         for bad, reason in dropped:
-            notes.append(f"Day {i}: {reason}.")
+            if "made room for" not in reason:
+                notes.append(f"Day {i}: {reason}.")
             alternatives.append(f"{bad.name} (not scheduled: {reason.replace(bad.name + ' ', '')})")
             used.discard(bad.name)
 

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
 
 from intake_agent import parse_trip_request
-from agents.sightseeing import NoAIProvider, sightseeing_agent, swap_into_day
+from agents.sightseeing import NoAIProvider, OpenAICompatibleProvider, sightseeing_agent, swap_into_day
 from agents.transport_stay.agent import transport_stay_agent
 from agents.live_prices import BUDGET as LIVE_BUDGET, live_prices
 from agents.budget import budget_agent
@@ -177,7 +177,7 @@ def sightseeing(body: TransportStayHandoff):
         "stay": state.get("stay", {}),
         "start_date": constraints.get("start_date"),
     }
-    result = sightseeing_agent(trip_for_agent, ai_provider=NoAIProvider(), city_center=center)
+    result = sightseeing_agent(trip_for_agent, ai_provider=_sightseeing_ai(), city_center=center)
     if constraints.get("budget_total") is not None and str(constraints.get("budget_currency", "INR")).upper() != "INR":
         result.setdefault("agent_notes", []).append(
             f"Sightseeing prices are estimated in INR; no budget comparison was made against {constraints['budget_currency']}."
@@ -309,6 +309,17 @@ def _destination_center(state: dict):
         return (float(loc["latitude"]), float(loc["longitude"])) if loc.get("latitude") is not None else None
     except (TypeError, ValueError, KeyError):
         return None
+
+
+def _sightseeing_ai():
+    """Same settings as Intake (AI_ENABLED, AI_BASE_URL, AI_API_KEY, AI_MODEL). Only used for places that are
+    neither in data/attractions.json nor well covered by OpenStreetMap; otherwise no AI call is made."""
+    on = os.getenv("AI_ENABLED", "false").strip().lower() in {"1", "true", "yes"}
+    key, model = os.getenv("AI_API_KEY", "").strip(), os.getenv("AI_MODEL", "").strip()
+    if not (on and key and model):
+        return NoAIProvider()
+    base = os.getenv("AI_BASE_URL", "https://api.groq.com/openai/v1").strip().rstrip("/")
+    return OpenAICompatibleProvider(key, model, base, "ai", int(os.getenv("AI_TIMEOUT", "25") or 25))
 
 
 @app.post("/api/weather")
