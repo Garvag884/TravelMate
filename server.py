@@ -44,4 +44,5 @@ def intake(body: IntakeRequest):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("server:app", host="127.0.0.1", port=int(os.getenv("PORT", "8001")), reload=False)
+    # 0.0.0.0 is required on Render (and other hosts); it also works on your own laptop.
+    uvicorn.run("server:app", host="0.0.0.0", port=int(os.getenv("PORT", "8001")), reload=False)
