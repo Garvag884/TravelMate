@@ -411,3 +411,8 @@ def test_output_is_json_and_matches_schema(state):
             assert REQUIRED_ACTIVITY <= set(a)
             assert len(a["start_time"]) == 5 and a["start_time"][2] == ":"
             assert not math.isnan(a["estimated_entry_cost"])
+
+
+def test_no_budget_does_not_add_pricey_extras_nobody_asked_for():
+    r = sightseeing_agent({"destination": "Jaipur", "days": 4, "travelers": 2})
+    assert "Hot air balloon ride" not in {a["name"] for a in all_activities(r)}

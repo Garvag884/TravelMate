@@ -17,6 +17,8 @@ from intake_agent import parse_trip_request
 from agents.sightseeing import NoAIProvider, sightseeing_agent
 from agents.transport_stay.agent import transport_stay_agent
 from agents.live_prices import BUDGET as LIVE_BUDGET, live_prices
+from agents.budget import budget_agent
+from agents.revise import revise_plan
 from rate_limit import RateLimiter, client_ip
 
 app = FastAPI(title="TravelMate Multi-Agent Planner", version="0.1.0")
@@ -43,7 +45,7 @@ def status():
     ai_configured = ai_requested and bool(os.getenv("AI_API_KEY") and os.getenv("AI_MODEL"))
     return {
         "ready": True,
-        "agent": "Intake & Parser",
+        "agent": "Coordinator + 4 agents",
         "mode": "optional-ai" if ai_configured else "local",
         "ai_enabled": ai_configured,
         "live_prices": bool(os.getenv("SERPAPI_KEY", "").strip()),
@@ -223,6 +225,48 @@ def live_prices_endpoint(body: LivePricesRequest, request: Request):
         raise HTTPException(status_code=429, detail=reason, headers={"Retry-After": str(retry_after)})
     trip = {"origin": c.get("origin"), "destination": c["destination"], "travelers": c.get("group_size") or 1}
     return live_prices(trip, start, end)
+
+
+def _log(state: dict, agent: str, status: str, message: str) -> None:
+    state.setdefault("agent_logs", []).append({"agent": agent, "status": status, "message": message})
+
+
+@app.post("/api/budget")
+def budget(body: TransportStayHandoff):
+    """Agent 4: audit total spend against the budget cap and rebalance if it is over."""
+    state = dict(body.trip_state)
+    result = budget_agent(state)
+    state["budget_ledger"] = result["ledger"]
+    state["budget_adjustments"] = result["adjustments"]
+    state["selection"] = result["selection"]
+    if result.get("sightseeing"):
+        state["sightseeing"] = result["sightseeing"]
+    for line in result["logs"]:
+        _log(state, "budget_rebalancer", "complete" if result["ledger"]["status"] != "over" else "needs_input", line)
+    return {"agent": "budget_rebalancer", "result": result, "trip_state": state}
+
+
+class ReviseRequest(BaseModel):
+    trip_state: dict
+    message: str = Field(min_length=2, max_length=500)
+
+
+@app.post("/api/revise")
+def revise(body: ReviseRequest):
+    """Follow-up tweaks ("Cut 3,000", "Make day 2 slower") that say which agents must re-run."""
+    return revise_plan(body.trip_state, body.message)
+
+
+@app.post("/api/plan")
+def plan(body: IntakeRequest):
+    """Coordinator in one call: Intake -> Transport & Stay -> Sightseeing & Route -> Budget & Rebalancer."""
+    state = intake(body)["trip_state"]
+    c = state.get("constraints") or {}
+    if c.get("origin") and c.get("destination"):
+        state = transport_stay(TransportStayHandoff(trip_state=state))["trip_state"]
+    state = sightseeing(TransportStayHandoff(trip_state=state))["trip_state"]
+    state = budget(TransportStayHandoff(trip_state=state))["trip_state"]
+    return {"agent": "coordinator", "trip_state": state}
 
 
 if __name__ == "__main__":

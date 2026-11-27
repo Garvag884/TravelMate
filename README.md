@@ -73,3 +73,32 @@ Interactive page: edit days, travellers, budget, start date and pace in the trip
 **Update my plan**; tap any route or stay (estimated or live) to update the trip spend ring.
 
 Tests: `python3 -m pytest -q` (73 tests, no network).
+
+## All four agents + coordinator
+
+| # | Agent | Endpoint | Writes to TripState |
+|---|---|---|---|
+| 1 | Intake & Parser | `POST /api/intake` | `constraints`, `missing_info`, `assumptions` |
+| 2 | Transport & Stay | `POST /api/transport-stay` | `transport`, `stay` |
+| 3 | Sightseeing & Route | `POST /api/sightseeing` | `sightseeing` (days, activities, costs) |
+| 4 | Budget & Rebalancer | `POST /api/budget` | `budget_ledger`, `budget_adjustments`, `selection` |
+| – | Coordinator (all four, in order) | `POST /api/plan` `{"request": "..."}` | everything above + `agent_logs` |
+| – | Follow-up tweaks | `POST /api/revise` `{"trip_state": ..., "message": "Cut 3,000"}` | edits + `rerun` list |
+
+Every agent appends human-readable lines to `agent_logs`; the page shows them live in the chat.
+
+**Budget & Rebalancer** (`agents/budget.py`, no AI or network) builds a ledger of transport, stay,
+activities and food (₹600 / ₹1,000 / ₹1,600 per person per day), then the buffer left. It starts from
+comfortable defaults (your preferred mode or train, a mid-priced stay, standard meals). If the plan is over
+the cap, it makes the least painful change first, one step at a time, until it fits:
+cheaper stay → cheaper route → budget meals → drop the priciest paid activity (each day's first stop is kept).
+Every swap is logged with the exact saving. Anything you tap on the page is locked and never swapped.
+If it still cannot fit, it says so instead of hiding it. If route or stay prices are missing, the total is marked incomplete.
+
+**Follow-up tweaks** (`agents/revise.py`) re-run only the agents a change affects:
+`Cut ₹3,000` / `budget 30k` → Budget only · `Make day 2 slower` → trims that day, Budget only ·
+`cheaper hotel`, `go by train`, `cheap food` → Budget only · `slower pace`, `add history` → Sightseeing + Budget ·
+`add a day`, `we are 5 people now` → Transport & Stay + Sightseeing + Budget.
+A message about a different destination starts a new trip. Editing the trip brief works the same way.
+
+Tests: `python3 -m pytest -q` (90 tests, no network).

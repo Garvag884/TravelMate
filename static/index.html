@@ -36,8 +36,14 @@
         </div>
         <div class="chips" aria-label="Example trips">
           <button class="chip mint" data-prompt="Plan a relaxed 4-day trip to Jaipur for two people, leaving from Delhi. Our total budget is ₹35,000. We love food, history, and local markets.">Jaipur, 4 days from Delhi</button>
-          <button class="chip" data-prompt="3 day beach and adventure trip to Goa for 4 friends from Bangalore, budget ₹20,000.">Goa with friends</button>
+          <button class="chip" data-prompt="3 day beach and adventure trip to Goa for 4 friends from Bangalore, budget ₹24,000.">Goa on a tight budget</button>
           <button class="chip" data-prompt="I want a 6 day nature and food trip to Kerala for 3 people. Starting from Mumbai. Budget around ₹75,000, travel sometime in February.">Kerala in February</button>
+        </div>
+        <div class="chips hidden" id="tweakChips" aria-label="Try a change">
+          <button class="chip tweak" data-tweak="Cut ₹3,000">Cut ₹3,000</button>
+          <button class="chip tweak" data-tweak="Make day 2 slower">Make day 2 slower</button>
+          <button class="chip tweak" data-tweak="Add a day">Add a day</button>
+          <button class="chip tweak" data-tweak="Cheaper hotel">Cheaper hotel</button>
         </div>
         <form class="composer" id="composer">
           <label class="sr-only" for="request">Describe your trip</label>
@@ -78,7 +84,7 @@
           <li data-agent="intake"><b>Intake</b><span>Reads your trip in plain words</span><em class="pill">Ready</em></li>
           <li data-agent="transport"><b>Transport &amp; stay</b><span>Routes and places to sleep</span><em class="pill">Ready</em></li>
           <li data-agent="sightseeing"><b>Sightseeing &amp; route</b><span>Plans each day by area</span><em class="pill">Ready</em></li>
-          <li data-agent="budget"><b>Budget &amp; rebalancer</b><span>Joins the crew soon</span><em class="pill soon">Soon</em></li>
+          <li data-agent="budget"><b>Budget &amp; rebalancer</b><span>Checks the total, swaps to fit</span><em class="pill">Ready</em></li>
         </ol>
       </section>
     </div>
@@ -157,13 +163,17 @@
 
       <!-- Spend -->
       <section class="screen spend" id="spend" aria-labelledby="spendTitle">
-        <h2 id="spendTitle">Trip spend</h2>
+        <div class="spend-head"><h2 id="spendTitle">Budget</h2><span class="badge" id="budgetStatus"></span></div>
         <div class="gauge-wrap">
           <svg class="gauge" id="gauge" viewBox="0 0 200 200" aria-hidden="true"></svg>
           <div class="gauge-center"><strong id="spendTotal">—</strong><span id="spendOf"></span></div>
         </div>
         <ul class="legend" id="spendLegend"></ul>
         <p class="spend-note" id="spendNote"></p>
+        <div class="changes hidden" id="budgetChanges">
+          <p>What the rebalancer changed</p>
+          <ol id="changeList"></ol>
+        </div>
       </section>
 
       <details class="screen notes">

@@ -622,6 +622,8 @@ def select_attractions(pool: List[Attraction], interests: List[str], state: Trip
             s -= 4 * a.entry_cost_per_person / max(tight_per_person_day, 1)  # cheaper wins when money is tight
         if tight_per_person_day is not None:
             s -= distance_from(center, a) / 25  # far-away trips cost more in transport
+        if tight_per_person_day is None and a.entry_cost_per_person > 1500 and a.category not in interests:
+            s -= 8  # no budget given: don't add pricey extras the traveller didn't ask for
         if a.duration_hours > settings["max_activity_hours"]:
             s -= 100  # cannot fit in one day at this pace
         return s
@@ -964,6 +966,8 @@ def sightseeing_agent(trip_state: dict, ai_provider: Optional[AIProvider] = None
                     transport["base_per_trip"] + transport["per_km"] * hop)
                 if cap is not None and cand.entry_cost_per_person > 0 and spent + cost > cap:
                     continue
+                if cap is None and cand.entry_cost_per_person > 1500 and cand.category not in interests:
+                    continue  # no budget given: don't fill free time with pricey extras
                 fit = try_add(scheduled, cand, base, day_date)
                 if fit:
                     scheduled, lunch = fit

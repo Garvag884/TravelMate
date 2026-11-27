@@ -248,3 +248,26 @@ footer { max-width: 1240px; margin: 34px auto 0; padding: 18px max(4vw, 16px) 30
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- agent activity lines in the chat ---------- */
+.msg.trace { align-self: flex-start; max-width: 94%; padding: 8px 12px 8px 14px; border-radius: 12px; background: transparent; border-left: 4px solid var(--mint); font-size: 14px; color: var(--muted-dark); }
+.msg.trace b { color: var(--text-on-dark); margin-right: 6px; }
+.msg.trace.transport { border-left-color: var(--coral); }
+.msg.trace.sightseeing { border-left-color: var(--peri); }
+.msg.trace.budget { border-left-color: var(--mustard); }
+.msg.trace.coordinator { border-left-color: #fff; }
+.chip.tweak { background: transparent; border: 2px dashed #6A6A70; }
+.chip.tweak:hover { border-color: var(--mint); }
+
+/* ---------- budget ledger ---------- */
+.spend-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.badge.within { background: var(--coal); color: #fff; }
+.badge.over { background: var(--coral); color: var(--ink); }
+.legend li { grid-template-columns: 14px minmax(0, 1fr) auto; align-items: start; }
+.legend .what { display: block; font-size: 12px; color: var(--muted); line-height: 1.35; }
+.legend li.total { border-top: 2px solid var(--coal); padding-top: 6px; margin-top: 2px; font-weight: 700; }
+.changes { margin-top: 14px; background: #fff; border: 2.5px solid var(--coal); border-radius: var(--r-md); padding: 12px 14px; }
+.changes p { margin: 0 0 6px; font-weight: 700; font-size: 14px; }
+.changes ol { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.45; }
+.changes li + li { margin-top: 6px; }
+.changes .saved { font-weight: 700; color: #1B7A45; white-space: nowrap; }
