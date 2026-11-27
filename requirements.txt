@@ -1,5 +1,5 @@
-fastapi
-uvicorn[standard]
-pydantic
-python-dotenv
-certifi
+# --- Sightseeing & Route Agent (add these lines to the project's requirements.txt) ---
+pydantic>=2.5
+requests>=2.31
+python-dotenv>=1.0
+pytest>=7.4
