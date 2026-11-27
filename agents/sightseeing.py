@@ -41,6 +41,7 @@ from typing import Dict, List, Optional, Tuple
 
 import requests
 from pydantic import ValidationError
+from agents.osm_services import cached_data, overpass_json
 
 from agents.sightseeing_models import (
     CATEGORIES,
@@ -362,6 +363,85 @@ def load_destination(name: str) -> Optional[dict]:
     return None
 
 
+def openstreetmap_attractions(destination: str, center: Tuple[float, float], interests: List[str]) -> List[Attraction]:
+    """Fetch named nearby visitor POIs from Overpass, without requiring an API key."""
+    lat, lon = center
+    radius = 8000
+    query = (
+        "[out:json][timeout:20];("
+        f"nwr[\"tourism\"~\"^(attraction|museum|viewpoint|gallery|zoo|aquarium|artwork|theme_park|beach)$\"](around:{radius},{lat},{lon});"
+        f"nwr[\"historic\"](around:{radius},{lat},{lon});"
+        f"nwr[\"leisure\"=\"park\"](around:{radius},{lat},{lon});"
+        f"nwr[\"natural\"=\"beach\"](around:{radius},{lat},{lon});"
+        f"nwr[\"amenity\"=\"place_of_worship\"](around:{radius},{lat},{lon});"
+        f"nwr[\"amenity\"~\"^(restaurant|cafe|food_court)$\"](around:{radius},{lat},{lon});"
+        ");out center body 100;"
+    )
+    cache_key = f"sightseeing:{lat:.4f}:{lon:.4f}"
+    try:
+        elements = cached_data(cache_key, lambda: overpass_json(query, timeout=8).get("elements", []))
+    except (requests.RequestException, ValueError, TypeError):
+        return []
+
+    pool = []
+    selected = set(interests)
+    seen = set()
+    for element in elements:
+        tags = element.get("tags") or {}
+        name = (tags.get("name") or "").strip()
+        if not name or name.casefold() in seen:
+            continue
+        tourism = tags.get("tourism", "")
+        historic = tags.get("historic", "")
+        amenity = tags.get("amenity", "")
+        natural = tags.get("natural", "")
+        if natural == "beach" or tourism == "beach":
+            category = "beach"
+        elif amenity in {"restaurant", "cafe", "food_court"}:
+            category = "food"
+        elif amenity == "place_of_worship":
+            religion = tags.get("religion", "").casefold()
+            category = "temple" if religion in {"hindu", "buddhist", "jain", "sikh"} or "temple" in name.casefold() else "history"
+        elif historic or tourism in {"museum", "gallery", "artwork"}:
+            category = "history"
+        elif tags.get("leisure") == "park" or natural or tourism in {"zoo", "aquarium", "viewpoint"}:
+            category = "nature"
+        elif tourism in {"attraction", "theme_park"}:
+            category = "nature"
+        else:
+            continue
+        if selected and category not in selected:
+            continue
+        point = element.get("center") or element
+        try:
+            point_lat, point_lon = float(point["lat"]), float(point["lon"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        area = tags.get("addr:suburb") or tags.get("addr:neighbourhood") or tags.get("addr:district") or "Nearby"
+        kind = tourism or historic or tags.get("leisure") or amenity or natural
+        description = tags.get("description") or f"OpenStreetMap lists this as {kind.replace('_', ' ')}."
+        try:
+            hours = float(tags.get("duration", 1.5))
+        except (TypeError, ValueError):
+            hours = 1.5
+        hours = min(6.0, max(0.5, hours))
+        pool.append(Attraction(
+            name=name,
+            category=category,
+            area=area,
+            description=description[:240],
+            latitude=point_lat,
+            longitude=point_lon,
+            duration_hours=hours,
+            # OSM rarely has reliable entry prices. Zero here means omitted, not free.
+            entry_cost_per_person=0,
+            best_time="any",
+            popularity=4 if tourism in {"attraction", "museum", "viewpoint"} or historic else 3,
+        ))
+        seen.add(name.casefold())
+    return pool
+
+
 # =============================================================================
 # 5. STEP 1 - VALIDATE INPUT
 # =============================================================================
@@ -438,7 +518,7 @@ def generic_attractions(destination: str, interests: List[str]) -> List[Attracti
 
 
 def find_attractions(state: TripState, interests: List[str], ai: AIProvider, geocoder,
-                     notes: List[str]) -> Tuple[List[Attraction], Optional[Tuple[float, float]], dict, str]:
+                     notes: List[str], city_center: Optional[Tuple[float, float]] = None) -> Tuple[List[Attraction], Optional[Tuple[float, float]], dict, str]:
     """Returns (attractions, city_center, local_transport_settings, data_source)."""
     local = load_destination(state.destination)
     if local:
@@ -449,6 +529,14 @@ def find_attractions(state: TripState, interests: List[str], ai: AIProvider, geo
             except ValidationError:
                 notes.append(f"Skipped a malformed entry in attractions.json: {raw.get('name', '?')}")
         return attractions, tuple(local["center"]), local.get("local_transport", DEFAULT_TRANSPORT), "local_dataset"
+
+    center = city_center or (geocoder.geocode(state.destination) if geocoder else None)
+    if center:
+        osm_attractions = openstreetmap_attractions(state.destination, center, interests)
+        if osm_attractions:
+            notes.append("Attractions came from OpenStreetMap community data. Entry fees and opening hours were not verified; check before visiting.")
+            return osm_attractions, center, DEFAULT_TRANSPORT, "openstreetmap"
+        notes.append("OpenStreetMap returned no named attractions for this area; trying the configured fallback.")
 
     count = min(18, max(8, state.days * 4))
     try:
@@ -462,7 +550,6 @@ def find_attractions(state: TripState, interests: List[str], ai: AIProvider, geo
                      "or configure an AI provider for real suggestions.")
         return generic_attractions(state.destination, interests), None, DEFAULT_TRANSPORT, "generic_fallback"
 
-    center = None
     if geocoder:
         center = geocoder.geocode(state.destination)
         filled = 0
@@ -809,7 +896,8 @@ def error_result(destination: str, errors: List[str], needs_input: List[str]) ->
 # =============================================================================
 # 11. THE AGENT (entry point for the Coordinator)
 # =============================================================================
-def sightseeing_agent(trip_state: dict, ai_provider: Optional[AIProvider] = None, geocoder=None) -> dict:
+def sightseeing_agent(trip_state: dict, ai_provider: Optional[AIProvider] = None, geocoder=None,
+                     city_center: Optional[Tuple[float, float]] = None) -> dict:
     """
     Build a day-wise sightseeing plan from the shared trip_state.
 
@@ -817,6 +905,7 @@ def sightseeing_agent(trip_state: dict, ai_provider: Optional[AIProvider] = None
         trip_state:  the shared TravelMate state (never modified).
         ai_provider: optional, for testing. Default: built from environment variables.
         geocoder:    optional, for testing. Default: Nominatim if USE_NOMINATIM=true.
+        city_center: optional destination (latitude, longitude), e.g. from Transport & Stay.
     Returns:
         A JSON-serialisable dict (see SightseeingResult in sightseeing_models.py).
     """
@@ -831,7 +920,7 @@ def sightseeing_agent(trip_state: dict, ai_provider: Optional[AIProvider] = None
     pace = normalise_pace(state.pace, notes)
     interests = normalise_interests(state.interests, notes)
 
-    pool, center, transport, source = find_attractions(state, interests, ai, geocoder, notes)
+    pool, center, transport, source = find_attractions(state, interests, ai, geocoder, notes, city_center)
     cap, cap_method = activity_budget(state, notes)
     selected, skipped, spent = select_attractions(pool, interests, state, pace, cap, transport, center, notes)
     groups, overflow = group_into_days(selected, state.days, pace, center)
@@ -929,6 +1018,8 @@ def sightseeing_agent(trip_state: dict, ai_provider: Optional[AIProvider] = None
     notes.append(f"All costs are estimates in INR for {state.travelers} traveller(s): entry fees plus "
                  f"{transport.get('mode', 'local transport')} ({vehicles_needed(state.travelers, transport)} vehicle(s)). "
                  "Food and shopping are not included.")
+    if source == "openstreetmap":
+        notes.append("Map data © OpenStreetMap contributors (ODbL). OSM listing does not confirm current access or opening hours.")
 
     result = SightseeingResult(
         destination=state.destination, days=state.days, travelers=state.travelers, pace=pace,

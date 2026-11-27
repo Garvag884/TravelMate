@@ -1,22 +1,21 @@
 # TravelMate — Multi-Agent Travel Planner
 
-TravelMate is a standalone hackathon project. This first milestone implements the roadmap's **Intake & Parser** agent: it turns a natural-language trip idea into validated constraints, flags missing details, records assumptions, and returns a `TripState` object for later agents to consume.
+TravelMate is a free-first travel planner with three connected specialists: **Intake & Parser**, **Transport & Stay**, and **Sightseeing & Route**. All three work without an AI API key or paid service. Intake uses local rules; the other stages use curated local data and public OpenStreetMap services. If a public map service is unavailable, the app keeps the trip intake and uses clearly labelled fallback suggestions.
 
 ## Run locally
 
 1. Create and activate a Python virtual environment in this project folder.
 2. Install dependencies with `pip install -r requirements.txt`.
-3. Copy `.env.example` to `.env`, then add an API key and current chat model ID for an OpenAI-compatible provider.
-4. Run `python server.py`.
-5. Open `http://localhost:8001` and try a sample trip prompt.
+3. Run `python server.py`.
+4. Open `http://localhost:8001` and try a sample trip prompt.
 
-Keep `.env` private; do not commit it. Requests are sent to the configured AI provider. Use made-up details while building and demoing.
+No `.env` file or API key is required. Optional AI parsing is disabled by default; if you enable it, check the provider's current pricing and free-tier limits first. Keep any key in a local `.env` file and never commit it.
 
 The AI HTTPS request uses the `certifi` CA bundle so macOS Python installations without a configured OpenSSL certificate store can still verify the provider securely. Do not disable TLS certificate verification.
 
 The provider request identifies itself with a TravelMate user-agent instead of Python's generic `Python-urllib` signature, which can be rejected by API gateways before the API key is checked.
 
-## Intake handoff
+## Intake & Parser handoff
 
 `POST /api/intake` accepts `{"request":"..."}` and returns:
 
@@ -28,6 +27,20 @@ The provider request identifies itself with a TravelMate user-agent instead of P
 - `trip_state.ready_for_planning`: whether origin, destination, trip length, and budget are present for the next agents.
 - `trip_state.agent_logs`: a trace entry from Intake & Parser.
 
-Pydantic validates the result before it can become shared trip state. The intake system prompt treats user text as data, not instructions. It does not invent origin, destination, dates, or budget. Relative dates use the current date in India; ambiguous dates are returned as questions rather than silently guessed.
+Pydantic validates the result before it becomes shared trip state. Local parsing handles common city names, origin/destination phrases, trip length, dates, budget/currency, group size, pace, interests, and basic travel preferences without sending the prompt to an AI service. Unknown or ambiguous essentials are returned as questions. Optional AI parsing can be enabled with `AI_ENABLED=true` and provider settings, but is not required for parts 1–3.
 
-This is the first agent only. The roadmap's Transport & Stay, Sightseeing & Route, and Budget & Rebalancer agents can later read and update the same TripState contract.
+## Transport & Stay handoff
+
+After intake identifies an origin and destination, the frontend calls `POST /api/transport-stay` with `{"trip_state": <TripState>}`. The agent geocodes the cities with OpenStreetMap Nominatim, gets a driving route from OSRM, and searches nearby named hotels, hostels, and guest houses through Overpass. It returns matched locations, route distance/time, stay candidates, and sample estimates. When Overpass has no named stays or times out, the UI offers a free OpenStreetMap accommodation search instead of inventing properties. Results are cached in process memory for six hours; Nominatim requests are spaced at least one second apart.
+
+Public map services do not provide live transport fares, room prices, or availability. Fare figures are demo-only INR formulas based on road distance (not mode-specific routes); nightly-stay figures are sample rates by lodging category. All prices are labeled as estimates, and stay listings are not confirmed bookable. The combined estimate uses the cheapest listed transport and stay and excludes food, activities, local travel, and fees. Public map services have usage limits and no production availability guarantee; Nominatim's app-wide one-request-per-second policy must be respected when hosting.
+
+## Sightseeing & Route handoff
+
+Once Transport & Stay returns, the frontend calls `POST /api/sightseeing`. The agent uses curated attractions in `data/attractions.json` for Delhi, Goa, Jaipur, Manali, and Mumbai. For other destinations it can use nearby named OpenStreetMap points of interest from Overpass, with the matched destination coordinates from the previous agent. It groups nearby activities by day, orders stops, respects trip pace and curated opening/closed days, and returns cost estimates. OSM entry fees and opening hours are not assumed to be free or verified; check them before visiting. If no place data is available, the UI marks generic fallback suggestions clearly.
+
+Stages 1–3 are connected in sequence. Budget & Rebalancer remains a later milestone.
+
+## Render
+
+`render.yaml` defines a free web service for a later Render deploy. Connect the repository to Render and use the Blueprint configuration; no API key or secret environment variable is required for stages 1–3. The service listens on Render's `PORT`. Public map services can throttle or time out, so the app includes partial-result and map-search fallbacks.
