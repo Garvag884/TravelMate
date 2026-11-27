@@ -89,7 +89,24 @@
         <p class="kicker">Trip brief</p>
         <h2 id="briefTitle">Destination</h2>
         <p class="route" id="briefRoute"></p>
-        <dl class="facts" id="briefFacts"></dl>
+        <form class="facts" id="tripForm" aria-label="Adjust your trip">
+          <div class="tile">
+            <span class="tile-label" id="daysLabel">Days</span>
+            <div class="stepper"><button type="button" data-step="days" data-delta="-1" aria-label="One day fewer">−</button><output id="daysValue" aria-labelledby="daysLabel">1</output><button type="button" data-step="days" data-delta="1" aria-label="One more day">+</button></div>
+          </div>
+          <div class="tile">
+            <span class="tile-label" id="peopleLabel">Travellers</span>
+            <div class="stepper"><button type="button" data-step="people" data-delta="-1" aria-label="One traveller fewer">−</button><output id="peopleValue" aria-labelledby="peopleLabel">1</output><button type="button" data-step="people" data-delta="1" aria-label="One more traveller">+</button></div>
+          </div>
+          <label class="tile"><span class="tile-label">Budget (₹)</span><input id="budgetInput" type="number" inputmode="numeric" min="0" step="1000" placeholder="Not set" /></label>
+          <label class="tile"><span class="tile-label">Start date</span><input id="startInput" type="date" /></label>
+        </form>
+        <div class="pace" role="radiogroup" aria-label="Pace">
+          <button type="button" role="radio" data-pace="relaxed">Relaxed</button>
+          <button type="button" role="radio" data-pace="balanced">Balanced</button>
+          <button type="button" role="radio" data-pace="packed">Packed</button>
+        </div>
+        <button type="button" class="replan" id="replanButton" disabled>Update my plan</button>
         <div class="tags" id="briefInterests"></div>
         <div class="todo" id="briefTodo"></div>
       </section>
@@ -98,16 +115,31 @@
       <section class="screen transport" id="transport" aria-labelledby="transportTitle">
         <h2 id="transportTitle">Getting there</h2>
         <p class="route" id="transportRoute"></p>
+        <div class="live-bar" id="liveBar">
+          <button type="button" class="live-btn" id="liveButton">Check live prices</button>
+          <span id="liveHint"></span>
+        </div>
+        <div class="live-block hidden" id="liveFlights">
+          <p class="live-head" id="liveFlightsHead"></p>
+          <ul class="modes" id="liveFlightList" role="radiogroup" aria-label="Live flights"></ul>
+          <p class="live-foot" id="liveFlightsFoot"></p>
+        </div>
+        <p class="sub-head hidden" id="estimatesHead">Estimates for every way to travel</p>
         <div class="loading" id="transportLoading"><span class="spinner" aria-hidden="true"></span>Finding routes and fares…</div>
-        <ul class="modes" id="transportOptions"></ul>
+        <ul class="modes" id="transportOptions" role="radiogroup" aria-label="Ways to travel"></ul>
         <p class="empty hidden" id="transportEmpty"></p>
       </section>
 
       <!-- Stays -->
       <section class="screen stays" id="stays" aria-labelledby="staysTitle">
         <h2 id="staysTitle">Where to stay</h2>
+        <div class="live-block hidden" id="liveHotels">
+          <p class="live-head" id="liveHotelsHead"></p>
+          <div class="stack" id="liveHotelList" role="radiogroup" aria-label="Live hotel prices"></div>
+          <p class="sub-head">Places on the map, with estimated prices</p>
+        </div>
         <div class="loading" id="staysLoading"><span class="spinner" aria-hidden="true"></span>Looking for places nearby…</div>
-        <div class="stack" id="stayOptions"></div>
+        <div class="stack" id="stayOptions" role="radiogroup" aria-label="Places to stay"></div>
         <p class="empty hidden" id="staysEmpty"></p>
       </section>
 

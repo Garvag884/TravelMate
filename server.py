@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -16,9 +16,16 @@ load_dotenv(ROOT / ".env")
 from intake_agent import parse_trip_request
 from agents.sightseeing import NoAIProvider, sightseeing_agent
 from agents.transport_stay.agent import transport_stay_agent
+from agents.live_prices import BUDGET as LIVE_BUDGET, live_prices
+from rate_limit import RateLimiter, client_ip
 
 app = FastAPI(title="TravelMate Multi-Agent Planner", version="0.1.0")
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+
+# Live prices spend the free SerpApi quota, so each visitor gets only a few checks.
+live_limiter = RateLimiter(per_minute=int(os.getenv("LIVE_RATE_PER_MINUTE", "2")),
+                           per_hour=int(os.getenv("LIVE_RATE_PER_HOUR", "6")),
+                           per_day_total=int(os.getenv("LIVE_RATE_PER_DAY", "200")))
 
 
 class IntakeRequest(BaseModel):
@@ -39,6 +46,8 @@ def status():
         "agent": "Intake & Parser",
         "mode": "optional-ai" if ai_configured else "local",
         "ai_enabled": ai_configured,
+        "live_prices": bool(os.getenv("SERPAPI_KEY", "").strip()),
+        "live_quota": LIVE_BUDGET.status(),
     }
 
 
@@ -179,6 +188,41 @@ def sightseeing(body: TransportStayHandoff):
     })
     updated_state["agent_logs"] = logs
     return {"agent": "sightseeing_route", "result": result, "trip_state": updated_state}
+
+
+class LivePricesRequest(BaseModel):
+    trip_state: dict = Field(..., description="The TripState returned by /api/intake")
+    start_date: str | None = Field(default=None, description="YYYY-MM-DD; overrides the trip's start date")
+
+
+@app.post("/api/live-prices")
+def live_prices_endpoint(body: LivePricesRequest, request: Request):
+    """Live Google Flights + Google Hotels prices for the chosen dates (free SerpApi plan, cached)."""
+    from datetime import date, timedelta
+
+    c = body.trip_state.get("constraints", body.trip_state)
+    if not isinstance(c, dict) or not c.get("destination"):
+        raise HTTPException(status_code=422, detail="Add a destination before checking live prices.")
+    try:
+        start = date.fromisoformat(str(body.start_date or c.get("start_date") or ""))
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Pick a start date to check live prices.") from None
+    if start < date.today():
+        raise HTTPException(status_code=422, detail="Pick a start date that is today or later.")
+    if start > date.today() + timedelta(days=330):
+        raise HTTPException(status_code=422, detail="Live prices are only available up to about 11 months ahead.")
+    days = c.get("duration_days") or 1
+    try:
+        days = max(1, min(60, int(days)))
+    except (TypeError, ValueError):
+        days = 1
+    end = start + timedelta(days=days - 1)
+    # Only real price checks count towards the visitor's limit (bad input does not).
+    allowed, retry_after, reason = live_limiter.check(client_ip(request.headers, request.client.host if request.client else None))
+    if not allowed:
+        raise HTTPException(status_code=429, detail=reason, headers={"Retry-After": str(retry_after)})
+    trip = {"origin": c.get("origin"), "destination": c["destination"], "travelers": c.get("group_size") or 1}
+    return live_prices(trip, start, end)
 
 
 if __name__ == "__main__":

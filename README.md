@@ -44,3 +44,32 @@ Stages 1–3 are connected in sequence. Budget & Rebalancer remains a later mile
 ## Render
 
 `render.yaml` defines a free web service for a later Render deploy. Connect the repository to Render and use the Blueprint configuration; no API key or secret environment variable is required for stages 1–3. The service listens on Render's `PORT`. Public map services can throttle or time out, so the app includes partial-result and map-search fallbacks.
+
+## Live flight and hotel prices (free)
+
+TravelMate can show **live Google Flights and Google Hotels prices** through [SerpApi](https://serpapi.com/pricing).
+The free plan gives 250 searches a month; one "Check live prices" click uses at most 2 (flights + hotels).
+
+1. Sign up at https://serpapi.com/users/sign_up (free, no card) and copy your API key from the dashboard.
+2. On Render → your service → **Environment**, add `SERPAPI_KEY` = your key, then redeploy.
+   Locally, put `SERPAPI_KEY=...` in your `.env` file. Never commit the key.
+
+How the free quota is protected (all optional environment variables):
+
+| Variable | Default | What it does |
+|---|---|---|
+| `LIVE_SEARCHES_PER_DAY` | 8 | Whole-app daily cap on SerpApi searches (8 × 30 ≈ 240/month) |
+| `LIVE_CACHE_HOURS` | 6 | Same route + dates within this time is answered from memory, free |
+| `LIVE_RATE_PER_MINUTE` / `LIVE_RATE_PER_HOUR` | 2 / 6 | Per-visitor limits on live checks |
+
+What is live and what is estimated:
+- **Live:** flights (Google Flights, round trip, price per person × travellers) and hotels (Google Hotels,
+  lowest rate, rooms assumed = travellers ÷ 2). Each result shows when it was fetched; prices can change.
+- **Estimated:** buses, trains and cars (no free live fare API exists for Indian buses/trains), map stays,
+  sightseeing costs. These are always labelled as estimates.
+- Without `SERPAPI_KEY` the app still works fully with estimates; the live button is hidden.
+
+Interactive page: edit days, travellers, budget, start date and pace in the trip brief and press
+**Update my plan**; tap any route or stay (estimated or live) to update the trip spend ring.
+
+Tests: `python3 -m pytest -q` (73 tests, no network).
