@@ -127,7 +127,7 @@ def test_day_counts_are_not_mistaken_for_money():
     r = revise_plan(make_state(), "reduce to 2 days")
     assert r["trip_state"]["constraints"]["budget_total"] == 24000
     assert r["trip_state"]["constraints"]["duration_days"] == 2
-    assert r["rerun"] == ["transport", "sightseeing", "budget"]
+    assert r["rerun"] == ["transport", "sightseeing", "weather", "budget"]
 
 
 def test_make_day_slower_trims_only_that_day():
@@ -145,7 +145,7 @@ def test_pace_people_food_route_and_interests():
     sel = r["trip_state"]["selection"]
     assert sel["transport"] == {"ref": "est:0", "locked": True} and sel["food_tier"] == "budget"
     r = revise_plan(make_state(), "add history")
-    assert "history" in r["trip_state"]["constraints"]["interests"] and r["rerun"] == ["sightseeing", "budget"]
+    assert "history" in r["trip_state"]["constraints"]["interests"] and r["rerun"] == ["sightseeing", "weather", "budget"]
 
 
 def test_no_change_explains_itself():

@@ -4,8 +4,8 @@
   const $ = (id) => document.getElementById(id);
   const input = $('request');
   const sendButton = $('parseButton');
-  const ORDER = ['transport', 'sightseeing', 'budget'];
-  const NAMES = { intake: 'Intake', transport: 'Transport & stay', sightseeing: 'Sightseeing & route', budget: 'Budget & rebalancer', coordinator: 'Coordinator' };
+  const ORDER = ['transport', 'sightseeing', 'weather', 'budget'];
+  const NAMES = { intake: 'Intake', transport: 'Transport & stay', sightseeing: 'Sightseeing & route', weather: 'Weather', budget: 'Budget & rebalancer', coordinator: 'Coordinator' };
 
   const S = {
     state: null,      // shared TripState (the single source of truth, as returned by the agents)
@@ -104,6 +104,7 @@
     fillForm(); renderBrief(); renderTransport(); renderStays(); renderDays(); renderSpend(); renderNotes();
     setAgent('intake', 'done'); setAgent('transport', S.transport?.status === 'ok' ? 'done' : 'warn', S.transport?.status === 'ok' ? 'Done' : 'Partial');
     setAgent('sightseeing', S.sight?.status === 'ok' ? 'done' : 'warn');
+    const W = S.state?.weather; setAgent('weather', !W ? 'idle' : W.status === 'ok' ? 'done' : 'warn', !W ? undefined : W.status === 'ok' ? ((W.moves || []).length ? `Moved ${W.moves.length}` : 'Done') : 'Needs a date');
     const L = S.budget?.ledger; setAgent('budget', L?.status === 'over' ? 'warn' : 'done', L?.status === 'over' ? 'Over budget' : 'Done');
   }
   const extLink = (href, text, cls = 'maplink') => h('a', { class: cls, href, target: '_blank', rel: 'noopener noreferrer' }, text);
@@ -378,7 +379,9 @@
       const pct = Math.round(((num(d.daily_estimated_cost) || 0) / maxCost) * 100);
       return h('button', { class: 'day-btn', role: 'tab', type: 'button', 'data-i': i, 'aria-selected': 'false', onclick: () => selectDay(days, i) },
         h('span', { class: 'ring', style: `--p:${pct}` }, h('span', null, d.day)),
-        h('small', null, formatDate(d.date) || `Day ${d.day}`));
+        h('small', null, formatDate(d.date) || `Day ${d.day}`),
+        d.weather && d.weather.rain_chance !== undefined ? h('small', { class: `wx ${d.weather.wet ? 'wet' : ''}`.trim(), title: d.weather.summary },
+          `${wxIcon(d.weather)} ${Math.round(d.weather.temp_max ?? 0)}°`) : null);
     }));
     selectDay(days, Math.min(current, days.length - 1));
   }
@@ -397,6 +400,16 @@
         toast(error.message);
       }
     });
+  }
+  function wxIcon(w) {
+    const s = String(w.summary || '').toLowerCase();
+    return /thunder/.test(s) ? '⛈' : /rain|drizzle|shower/.test(s) ? '🌧' : /snow/.test(s) ? '❄' : /fog/.test(s) ? '🌫' : /cloudy/.test(s) && !/partly/.test(s) ? '☁' : /partly|mostly/.test(s) ? '⛅' : '☀';
+  }
+  function weatherLine(w) {
+    if (!w || w.rain_chance === undefined) return null;
+    const bits = [w.summary, w.rain_chance !== null ? `${Math.round(w.rain_chance)}% chance of rain` : null,
+      w.temp_min !== null && w.temp_max !== null ? `${Math.round(w.temp_min)}–${Math.round(w.temp_max)}°C` : null].filter(Boolean);
+    return h('p', { class: `wxline ${w.wet ? 'wet' : ''}`.trim() }, `${wxIcon(w)} ${bits.join(', ')}${w.wet && w.advice ? `. ${w.advice}` : ''}`);
   }
   function selectDay(days, index) {
     document.querySelectorAll('.day-btn').forEach((b, i) => b.setAttribute('aria-selected', i === index ? 'true' : 'false'));
@@ -431,7 +444,7 @@
     const route = stops.length ? mapsRoute(stops) : null;
     renderMap(d);
     $('dayDetail').replaceChildren(
-      h('div', null, h('h3', null, d.theme || `Day ${d.day}`), h('p', { class: 'areas' }, (d.areas || []).join(', ') || 'Open day'),
+      h('div', null, h('h3', null, d.theme || `Day ${d.day}`), h('p', { class: 'areas' }, (d.areas || []).join(', ') || 'Open day'), weatherLine(d.weather),
         route ? extLink(route, stops.length > 1 ? `Open day ${d.day} route in Google Maps` : 'Open in Google Maps', 'maplink dayroute') : null,
         h('ol', { class: 'timeline' }, items)),
       h('div', { class: 'side' },
@@ -608,6 +621,24 @@
       }
       renderDays();
     }
+    if (agents.includes('weather')) {
+      try {
+        setAgent('weather', 'working');
+        const res = await postJSON('/api/weather', { trip_state: S.state });
+        const W = res.result || {};
+        S.state = res.trip_state || S.state;
+        if (S.state.sightseeing && S.state.sightseeing.status === 'ok') S.sight = S.state.sightseeing;
+        const moved = (W.moves || []).length;
+        const pills = { ok: moved ? ['done', `Moved ${moved}`] : (W.warnings || []).length ? ['warn', 'Rain ahead'] : ['done', 'Done'],
+          no_dates: ['warn', 'Needs a date'], too_far: ['warn', 'Too far ahead'], unavailable: ['warn', 'Offline'], no_location: ['warn', 'No location'], no_plan: ['idle'] };
+        setAgent('weather', ...(pills[W.status] || ['warn', 'Check']));
+        for (const line of W.logs || []) trace('weather', line);
+      } catch (error) {
+        setAgent('weather', 'error');
+        trace('weather', `is unavailable right now (${error.message}). The day plan is unchanged.`);
+      }
+      renderDays();
+    }
     if (agents.includes('budget')) {
       try {
         setAgent('budget', 'working');
@@ -726,6 +757,7 @@
     c.start_date = f.start || null; c.end_date = f.start ? addDays(f.start, f.days - 1) : null;
     if (agents.has('sightseeing') && !agents.has('transport')) delete S.state.live_prices;  // dates moved
     S.state.constraints = c;
+    if (agents.has('sightseeing')) agents.add('weather');
     agents = ORDER.filter((a) => agents.has(a));
     addMessage('user', `Change to ${changes.join(', ')}.`);
     await withBusy(async () => {

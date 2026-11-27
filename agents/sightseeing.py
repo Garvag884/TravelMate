@@ -1147,3 +1147,44 @@ def swap_into_day(trip_state: dict, sightseeing: dict, day_no: int, idea: str,
     result["daily_itinerary"] = days
     swapped = f", replacing {', '.join(a.name for a in removed)}" if removed else ""
     return {"ok": True, "message": f"Added {cand.name} to day {day_no}{swapped}.", "sightseeing": result}
+
+
+def rebuild_days(trip_state: dict, sightseeing: dict, new_stops: Dict[int, List[str]],
+                 city_center: Optional[Tuple[float, float]] = None) -> Tuple[Optional[dict], str]:
+    """Re-order, re-time and re-cost the given days with new stop lists ({day_no: [names]}).
+
+    Returns (updated sightseeing, "") or (None, reason) if any stop would not fit (e.g. it closes too early).
+    """
+    state, errors, _ = validate_trip_state(trip_state)
+    if state is None:
+        return None, "; ".join(errors)
+    result = copy.deepcopy(sightseeing or {})
+    days = result.get("daily_itinerary") or []
+    notes: List[str] = []
+    pace = normalise_pace(state.pace, notes)
+    pool, center, transport = _place_pool(state.destination, normalise_interests(state.interests, notes), city_center)
+    by_name = {a.name.casefold(): a for a in pool}
+    planned = {str(a.get("name", "")).casefold(): a for d in days for a in d.get("activities") or []}
+    for day_no, names in new_stops.items():
+        items = [by_name.get(n.casefold()) or _activity_to_attraction(planned.get(n.casefold(), {"name": n}), state.travelers)
+                 for n in names]
+        day_date = state.start_date + timedelta(days=day_no - 1) if state.start_date else None
+        base = center or _centroid(items)
+        scheduled, dropped, lunch = schedule_day(order_day(items, base), pace, day_date)
+        if dropped:
+            return None, dropped[0][1]
+        old = days[day_no - 1]
+        plan = build_day_plan(day_no, day_date, scheduled, lunch, old.get("alternatives") or [], state, transport, base)
+        new_day = plan.model_dump(mode="json")
+        for key in ("weather",):
+            if key in old:
+                new_day[key] = old[key]
+        days[day_no - 1] = new_day
+    entry = sum(x.get("estimated_entry_cost") or 0 for d in days for x in d.get("activities") or [])
+    total = round(sum(d.get("daily_estimated_cost") or 0 for d in days), 2)
+    result["total_estimated_cost"] = total
+    breakdown = dict(result.get("cost_breakdown") or {})
+    breakdown.update({"entry_fees": round(entry, 2), "local_transport": round(total - entry, 2)})
+    result["cost_breakdown"] = breakdown
+    result["daily_itinerary"] = days
+    return result, ""

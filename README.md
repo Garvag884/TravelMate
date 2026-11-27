@@ -39,7 +39,7 @@ Public map services do not provide live transport fares, room prices, or availab
 
 Once Transport & Stay returns, the frontend calls `POST /api/sightseeing`. The agent uses curated attractions in `data/attractions.json` for Delhi, Goa, Jaipur, Manali, and Mumbai. For other destinations it can use nearby named OpenStreetMap points of interest from Overpass, with the matched destination coordinates from the previous agent. It groups nearby activities by day, orders stops, respects trip pace and curated opening/closed days, and returns cost estimates. OSM entry fees and opening hours are not assumed to be free or verified; check them before visiting. If no place data is available, the UI marks generic fallback suggestions clearly.
 
-Stages 1–3 are connected in sequence. Budget & Rebalancer remains a later milestone.
+All five agents are connected in sequence; see below.
 
 ## Render
 
@@ -74,15 +74,16 @@ Interactive page: edit days, travellers, budget, start date and pace in the trip
 
 Tests: `python3 -m pytest -q` (73 tests, no network).
 
-## All four agents + coordinator
+## All five agents + coordinator
 
 | # | Agent | Endpoint | Writes to TripState |
 |---|---|---|---|
 | 1 | Intake & Parser | `POST /api/intake` | `constraints`, `missing_info`, `assumptions` |
 | 2 | Transport & Stay | `POST /api/transport-stay` | `transport`, `stay` |
 | 3 | Sightseeing & Route | `POST /api/sightseeing` | `sightseeing` (days, activities, costs) |
-| 4 | Budget & Rebalancer | `POST /api/budget` | `budget_ledger`, `budget_adjustments`, `selection` |
-| – | Coordinator (all four, in order) | `POST /api/plan` `{"request": "..."}` | everything above + `agent_logs` |
+| 4 | Weather | `POST /api/weather` | `weather`, plus a `weather` badge on each day in `sightseeing` |
+| 5 | Budget & Rebalancer | `POST /api/budget` | `budget_ledger`, `budget_adjustments`, `selection` |
+| – | Coordinator (all five, in order) | `POST /api/plan` `{"request": "..."}` | everything above + `agent_logs` |
 | – | Follow-up tweaks | `POST /api/revise` `{"trip_state": ..., "message": "Cut 3,000"}` | edits + `rerun` list |
 
 Every agent appends human-readable lines to `agent_logs`; the page shows them live in the chat.
@@ -115,3 +116,20 @@ Tests: `python3 -m pytest -q` (90 tests, no network).
   tap. Undo restores the earlier plan instantly; no agent has to re-run.
 - **Share this plan:** the whole plan is compressed into the link itself (`#trip=...`), so there is no database,
   nothing to expire, and Render restarts don't break it. Anyone opening the link can keep editing their copy.
+
+## Weather agent (free, no key)
+
+`agents/weather.py` gets a daily forecast from [Open-Meteo](https://open-meteo.com) (free for
+non-commercial use, no API key) for the destination's centre, then re-plans around rain. It runs after
+Sightseeing and before Budget, so the totals always match the final days.
+
+- A day counts as **wet** at a 60% or higher chance of rain, 5 mm or more of rain, or a storm.
+- First choice: **swap whole days** with a drier day that has fewer outdoor stops, which keeps each day in one area.
+- Then: **swap single stops**, an outdoor stop (beach, fort, viewpoint, trek, boat trip…) for an indoor one
+  (museum, temple, palace, market…) on a dry day, or move it to a dry day with room. Stops only move to a day
+  whose other stops are within 30 km, so nobody is sent across the state and back.
+- If nothing fits, it keeps the stop and says "carry an umbrella". Affected days are re-timed with the
+  Sightseeing planner (opening hours, lunch, pace).
+- Every decision goes to the chat, e.g. "Day 2 (85% chance of rain, 14 mm): swapped the plans for days 2 and 3…".
+- Needs a start date. Forecasts reach 16 days ahead: later trips get "check again closer to the trip",
+  and if Open-Meteo doesn't answer the plan stays as it was.

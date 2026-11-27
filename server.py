@@ -19,6 +19,8 @@ from agents.transport_stay.agent import transport_stay_agent
 from agents.live_prices import BUDGET as LIVE_BUDGET, live_prices
 from agents.budget import budget_agent
 from agents.revise import revise_plan
+from agents.weather import weather_agent
+from agents.sightseeing import load_destination
 from rate_limit import RateLimiter, client_ip
 
 app = FastAPI(title="TravelMate Multi-Agent Planner", version="0.1.0")
@@ -45,7 +47,7 @@ def status():
     ai_configured = ai_requested and bool(os.getenv("AI_API_KEY") and os.getenv("AI_MODEL"))
     return {
         "ready": True,
-        "agent": "Coordinator + 4 agents",
+        "agent": "Coordinator + 5 agents",
         "mode": "optional-ai" if ai_configured else "local",
         "ai_enabled": ai_configured,
         "live_prices": bool(os.getenv("SERPAPI_KEY", "").strip()),
@@ -287,14 +289,49 @@ def swap(body: SwapRequest):
     return {"agent": "sightseeing_route", "message": out["message"], "trip_state": state}
 
 
+def _agent_trip(state: dict) -> dict:
+    c = state.get("constraints") or {}
+    sight = state.get("sightseeing") or {}
+    pace = {"relaxed": "relaxed", "balanced": "moderate", "packed": "fast"}.get(c.get("pace"), "moderate")
+    return {"origin": c.get("origin"), "destination": c.get("destination"),
+            "days": c.get("duration_days") or len(sight.get("daily_itinerary") or []) or 1,
+            "travelers": c.get("group_size", 1), "interests": c.get("interests", []), "pace": pace,
+            "start_date": c.get("start_date")}
+
+
+def _destination_center(state: dict):
+    """Curated town centre if we have one (e.g. Goa -> Panaji), else the map location from Transport & Stay."""
+    local = load_destination(str((state.get("constraints") or {}).get("destination") or ""))
+    if local:
+        return float(local["center"][0]), float(local["center"][1])
+    loc = state.get("destination_location") or {}
+    try:
+        return (float(loc["latitude"]), float(loc["longitude"])) if loc.get("latitude") is not None else None
+    except (TypeError, ValueError, KeyError):
+        return None
+
+
+@app.post("/api/weather")
+def weather(body: TransportStayHandoff):
+    """Agent 5: free Open-Meteo forecast; moves outdoor stops off rainy days. Runs after Sightseeing, before Budget."""
+    state = dict(body.trip_state)
+    result = weather_agent(_agent_trip(state), state.get("sightseeing") or {}, _destination_center(state))
+    state["sightseeing"] = result["sightseeing"]
+    state["weather"] = {k: result[k] for k in ("status", "days", "moves", "warnings")}
+    for line in result["logs"]:
+        _log(state, "weather", "complete" if result["status"] == "ok" else "needs_input", line)
+    return {"agent": "weather", "result": {k: v for k, v in result.items() if k != "sightseeing"}, "trip_state": state}
+
+
 @app.post("/api/plan")
 def plan(body: IntakeRequest):
-    """Coordinator in one call: Intake -> Transport & Stay -> Sightseeing & Route -> Budget & Rebalancer."""
+    """Coordinator in one call: Intake -> Transport & Stay -> Sightseeing & Route -> Weather -> Budget & Rebalancer."""
     state = intake(body)["trip_state"]
     c = state.get("constraints") or {}
     if c.get("origin") and c.get("destination"):
         state = transport_stay(TransportStayHandoff(trip_state=state))["trip_state"]
     state = sightseeing(TransportStayHandoff(trip_state=state))["trip_state"]
+    state = weather(TransportStayHandoff(trip_state=state))["trip_state"]
     state = budget(TransportStayHandoff(trip_state=state))["trip_state"]
     return {"agent": "coordinator", "trip_state": state}
 

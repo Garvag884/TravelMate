@@ -17,8 +17,8 @@ import re
 from agents.budget import stay_candidates, transport_candidates
 from agents.sightseeing import map_interest
 
-AGENT_ORDER = ["transport", "sightseeing", "budget"]
-AGENT_NAMES = {"transport": "Transport & Stay", "sightseeing": "Sightseeing & Route", "budget": "Budget & Rebalancer"}
+AGENT_ORDER = ["transport", "sightseeing", "weather", "budget"]
+AGENT_NAMES = {"transport": "Transport & Stay", "sightseeing": "Sightseeing & Route", "weather": "Weather", "budget": "Budget & Rebalancer"}
 WORD_NUMBERS = {"one": 1, "a": 1, "an": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
                 "eight": 8, "nine": 9, "ten": 10}
 PACES = ["relaxed", "balanced", "packed"]
@@ -240,6 +240,8 @@ def revise_plan(state: dict, message: str) -> dict:
                     problems.append(f"{label.capitalize()} wasn't in the plan anyway.")
     c["interests"] = interests
 
+    if "sightseeing" in rerun:
+        rerun.add("weather")  # a new day plan needs a fresh rain check
     ordered = [a for a in AGENT_ORDER if a in rerun]
     if changes:
         reply = "Done: " + "; ".join(changes) + ". Re-running " + ", ".join(AGENT_NAMES[a] for a in ordered) + " only."

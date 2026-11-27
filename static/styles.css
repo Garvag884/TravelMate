@@ -315,3 +315,9 @@ footer { max-width: 1240px; margin: 34px auto 0; padding: 18px max(4vw, 16px) 30
 .alts button.alt-chip::before { content: "+ "; font-weight: 800; color: var(--mustard); }
 .alts .alt-hint { margin: 6px 0 0; font-size: 12px; color: var(--muted-dark); font-weight: 400; }
 @media (max-width: 600px) { .daymap { height: 230px; } .share-btn { min-height: 38px; padding: 0 12px; } }
+
+/* Weather agent */
+.day-btn .wx { font-size: 12px; color: var(--muted-dark); }
+.day-btn .wx.wet { color: #9CC3FF; font-weight: 700; }
+.day-detail .wxline { margin: -4px 0 12px; font-size: 14px; color: var(--muted-dark); }
+.day-detail .wxline.wet { color: #9CC3FF; font-weight: 600; }
