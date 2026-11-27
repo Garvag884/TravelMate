@@ -1,249 +1,373 @@
-const $ = (id) => document.getElementById(id);
-const input = $('request');
-const button = $('parseButton');
-function toast(message) { const el = $('toast'); el.textContent = message; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 3200); }
-function setStatus(status) { const el = $('apiStatus'); const ready = Boolean(status?.ready); el.classList.toggle('off', !ready); el.querySelector('span').textContent = !ready ? 'APP SERVICE UNAVAILABLE' : status.ai_enabled ? 'OPTIONAL AI ENABLED' : 'LOCAL INTAKE · NO KEY'; }
-async function getStatus() { try { const response = await fetch('/api/status'); setStatus(await response.json()); } catch { setStatus({ ready: false }); } }
-function formatDate(raw) { if (!raw) return null; const date = new Date(`${raw}T00:00:00`); return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); }
-function money(value, currency = 'INR') {
-  if (value === null || value === undefined || Number.isNaN(Number(value))) return 'Price unavailable';
-  return `${currency} ${Number(value).toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
-}
-function addText(parent, tag, className, value) {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  element.textContent = value ?? '';
-  parent.append(element);
-  return element;
-}
-function renderTransportStay(result) {
-  const section = $('transportPreview');
-  section.classList.remove('hidden');
-  $('transportLoading').classList.add('hidden');
-  $('transportError').classList.add('hidden');
-  $('transportResults').classList.remove('hidden');
-  const data = result.result || {};
-  if (result.trip_state) $('stateJson').textContent = JSON.stringify(result.trip_state, null, 2);
-  $('transportStatus').textContent = (data.status || 'partial').replaceAll('_', ' ').toUpperCase();
+/* TravelMate frontend: chat with the crew, then show each agent's result as a card. */
+{
+  const $ = (id) => document.getElementById(id);
+  const input = $('request');
+  const sendButton = $('parseButton');
+  let running = false;
 
-  const overview = $('transportOverview');
-  overview.replaceChildren();
-  if (data.estimated_total !== null && data.estimated_total !== undefined) {
-    const estimate = addText(overview, 'div', 'estimate-total', '');
-    addText(estimate, 'span', '', 'LOWEST COMBINED SAMPLE ESTIMATE');
-    addText(estimate, 'strong', '', money(data.estimated_total, data.currency));
-    if (data.budget_total !== null && data.budget_total !== undefined) {
-      addText(estimate, 'small', '', `${data.over_budget ? 'Above' : 'Within'} ${money(data.budget_total, data.currency)} trip budget (excludes food, activities and local travel)`);
+  // ---------- small helpers ----------
+  // h('div', {class: 'x'}, 'text', childNode): every string becomes a text node (never HTML).
+  function h(tag, props, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(props || {})) {
+      if (value === undefined || value === null || value === false) continue;
+      if (key === 'class') node.className = value;
+      else if (key === 'style') node.setAttribute('style', value);
+      else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+      else node.setAttribute(key, value === true ? '' : value);
+    }
+    for (const child of children.flat()) {
+      if (child === undefined || child === null || child === false) continue;
+      node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+    }
+    return node;
+  }
+  const num = (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+  function money(value, currency = 'INR') {
+    const n = num(value);
+    if (n === null) return 'Price not available';
+    if (currency === 'INR') return `₹${Math.round(n).toLocaleString('en-IN')}`;
+    return `${currency} ${Math.round(n).toLocaleString()}`;
+  }
+  function formatDate(raw) {
+    if (!raw) return null;
+    const d = new Date(`${raw}T00:00:00`);
+    return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  }
+  function toast(message) {
+    const el = $('toast'); el.textContent = message; el.classList.add('show');
+    clearTimeout(toast.timer); toast.timer = setTimeout(() => el.classList.remove('show'), 3600);
+  }
+  function safeHttps(url) {
+    try { const u = new URL(url); return u.protocol === 'https:' ? u.href : null; } catch { return null; }
+  }
+  async function postJSON(path, body) {
+    const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    let data = {};
+    try { data = await response.json(); } catch { /* non-JSON error page */ }
+    if (!response.ok) {
+      const detail = Array.isArray(data.detail) ? data.detail.map((d) => d.msg).join('; ') : data.detail;
+      throw new Error(detail || `The server answered ${response.status}. Try again in a moment.`);
+    }
+    return data;
+  }
+
+  // ---------- crew status ----------
+  const AGENT_TEXT = { idle: 'Ready', working: 'Working', done: 'Done', warn: 'Needs info', error: 'Unavailable' };
+  function setAgent(name, state, text) {
+    const pill = document.querySelector(`[data-agent="${name}"] .pill`);
+    if (!pill) return;
+    pill.className = `pill ${state === 'idle' ? '' : state === 'error' ? 'warn' : state}`.trim();
+    pill.textContent = text || AGENT_TEXT[state];
+  }
+  async function loadStatus() {
+    const el = $('apiStatus');
+    try {
+      const s = await (await fetch('/api/status')).json();
+      el.classList.toggle('off', !s.ready);
+      el.querySelector('span').textContent = !s.ready ? 'Crew offline' : (s.ai_enabled ? 'Crew online, AI assist on' : 'Crew online, no AI key needed');
+    } catch {
+      el.classList.add('off'); el.querySelector('span').textContent = 'Crew offline';
     }
   }
 
-  const transport = $('transportOptions');
-  transport.replaceChildren();
-  if (data.transport_options?.length) {
-    for (const option of data.transport_options) {
-      const card = addText(transport, 'div', 'option-item', '');
-      const title = addText(card, 'div', 'option-title', '');
-      addText(title, 'b', '', option.mode);
-      addText(title, 'strong', '', money(option.estimated_cost, option.currency));
-      if (option.preference_match) addText(card, 'span', 'match-tag', 'MATCHES YOUR PREFERENCE');
-      addText(card, 'p', '', option.summary);
-      if (option.distance_km !== null && option.distance_km !== undefined) {
-        const time = option.duration_minutes ? ` · ${Math.round(option.duration_minutes / 60 * 10) / 10} hr driving time, one way` : '';
-        addText(card, 'small', 'source-line', `${option.distance_km.toLocaleString()} km road distance, one way${time}`);
-      }
-    }
-  } else {
-    addText(transport, 'p', 'empty-options', 'No fare estimate is available for this route.');
+  // ---------- chat ----------
+  function addMessage(kind, ...content) {
+    const box = $('messages');
+    const msg = h('div', { class: `msg ${kind}` }, ...content);
+    box.append(msg);
+    box.scrollTop = box.scrollHeight;
+    return msg;
   }
 
-  const stays = $('stayOptions');
-  stays.replaceChildren();
-  if (data.stay_options?.length) {
-    for (const option of data.stay_options) {
-      const card = addText(stays, 'div', 'option-item', '');
-      const title = addText(card, 'div', 'option-title', '');
-      addText(title, 'b', '', option.name);
-      addText(card, 'span', 'stay-category', option.category || 'Stay');
-      if (option.area) addText(card, 'small', 'source-line', option.area);
-      if (option.estimated_nightly_cost !== null && option.estimated_nightly_cost !== undefined) {
-        addText(card, 'p', 'stay-cost', `${money(option.estimated_nightly_cost, option.currency)} / night · ${money(option.estimated_total, option.currency)} estimated stay total`);
-      } else if (option.source) {
-        addText(card, 'p', 'stay-cost', option.source);
-      }
-      if (option.booking_url) {
-        try {
-          const url = new URL(option.booking_url);
-          if (url.protocol === 'https:') {
-            const link = addText(card, 'a', 'stay-link', option.category === 'OpenStreetMap search' ? 'Search map for stays ↗' : 'Property website ↗');
-            link.href = url.href;
-            link.target = '_blank';
-            link.rel = 'noopener noreferrer';
-          }
-        } catch { /* Ignore malformed map URLs. */ }
-      }
-    }
-  } else {
-    addText(stays, 'p', 'empty-options', 'No named stay listings were found near this destination.');
+  // ---------- 1. trip brief ----------
+  function renderBrief(state) {
+    const c = state.constraints || {};
+    $('briefTitle').textContent = c.destination || 'Where to?';
+    $('briefRoute').textContent = c.origin ? `Leaving from ${c.origin}` : 'Starting city not given yet';
+    const dates = c.start_date
+      ? `${formatDate(c.start_date)}${c.end_date ? ` to ${formatDate(c.end_date)}` : ''}`
+      : (monthFromAssumptions(state) || 'Flexible');
+    const facts = [
+      ['Days', c.duration_days || 'Not set'],
+      ['Travellers', c.group_size || 1],
+      ['Budget', num(c.budget_total) !== null ? money(c.budget_total, c.budget_currency || 'INR') : 'Not set'],
+      ['When', dates],
+    ];
+    $('briefFacts').replaceChildren(...facts.map(([k, v]) => h('div', null, h('dt', null, k), h('dd', { class: String(v).length > 6 ? 'long' : null }, v))));
+    const tags = [...(c.interests || []), c.pace && c.pace !== 'balanced' ? `${c.pace} pace` : null].filter(Boolean);
+    $('briefInterests').replaceChildren(...tags.map((t) => h('span', null, t)));
+    const todo = (state.missing_info || []).map((m) => String(m).replaceAll('_', ' '));
+    const asks = (state.clarifying_questions || []).slice(0, 3);
+    $('briefTodo').replaceChildren(
+      ...(todo.length ? [h('p', null, 'Still to decide'), h('ul', null, todo.map((t) => h('li', null, t)))] : []),
+      ...(asks.length ? [h('p', null, 'Questions from the crew'), h('ul', null, asks.map((q) => h('li', null, q)))] : []));
   }
-  $('transportNotes').textContent = (data.notes || []).join(' ');
-}
-async function loadTransportStay(state) {
-  const section = $('transportPreview');
-  const constraints = state.constraints || {};
-  if (!constraints.origin || !constraints.destination) { section.classList.add('hidden'); return state; }
-  const timing = constraints.duration_days ? `${constraints.duration_days} days` : (constraints.start_date ? `Starting ${formatDate(constraints.start_date)}` : 'Dates to confirm');
-  const travelers = `${constraints.group_size || 1} traveler${(constraints.group_size || 1) === 1 ? '' : 's'}`;
-  const budget = constraints.budget_total ? `Budget ${constraints.budget_currency} ${Number(constraints.budget_total).toLocaleString()}` : 'Budget to confirm';
-  $('handoffSummary').textContent = `${constraints.origin} → ${constraints.destination} · ${timing} · ${travelers} · ${budget}. Estimates are for planning only.`;
-  section.classList.remove('hidden');
-  $('transportLoading').classList.remove('hidden');
-  $('transportResults').classList.add('hidden');
-  $('transportError').classList.add('hidden');
-  $('transportStatus').textContent = 'LOOKING UP OPTIONS';
-  try {
-    const response = await fetch('/api/transport-stay', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ trip_state: state })
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.detail || 'Transport & Stay could not load options.');
-    renderTransportStay(result);
-    return result.trip_state || state;
-  } catch (error) {
+  function monthFromAssumptions(state) {
+    const hit = (state.assumptions || []).find((a) => /understood as|interpreted as/i.test(a));
+    const m = hit && hit.match(/(January|February|March|April|May|June|July|August|September|October|November|December) \d{4}/);
+    return m ? m[0] : null;
+  }
+
+  // ---------- 2. transport + stays ----------
+  function renderTransport(result, state) {
     $('transportLoading').classList.add('hidden');
-    $('transportStatus').textContent = 'LOOKUP UNAVAILABLE';
-    const box = $('transportError');
-    box.replaceChildren();
-    addText(box, 'span', '', 'i');
-    addText(box, 'p', '', `${error.message} Your intake result is still available.`);
-    box.classList.remove('hidden');
-    return state;
-  }
-}
-function renderSightseeing(response) {
-  const data = response.result || {};
-  const section = $('sightseeingPreview');
-  section.classList.remove('hidden');
-  $('sightseeingLoading').classList.add('hidden');
-  $('sightseeingResults').classList.remove('hidden');
-  const status = data.status === 'ok' ? (data.data_source === 'generic_fallback' ? 'PLACE DATA NEEDED' : 'PLAN READY') : 'NEEDS INPUT';
-  $('sightseeingStatus').textContent = status;
-  $('sightseeingSummary').textContent = data.route_summary || (data.needs_input || []).join(', ') || 'The sightseeing plan is ready.';
-  const grid = $('daysGrid');
-  grid.replaceChildren();
-  for (const day of data.daily_itinerary || []) {
-    const card = addText(grid, 'article', 'day-card', '');
-    const heading = addText(card, 'div', 'day-card-head', '');
-    const label = day.date ? `DAY ${day.day} · ${formatDate(day.date)}` : `DAY ${day.day}`;
-    addText(heading, 'span', 'day-label', label);
-    addText(heading, 'span', 'day-cost', money(day.daily_estimated_cost, 'INR'));
-    addText(card, 'h3', '', day.theme || 'Explore');
-    const list = addText(card, 'ol', 'activity-list', '');
-    for (const activity of day.activities || []) {
-      const item = addText(list, 'li', 'activity-item', '');
-      const time = addText(item, 'span', 'activity-time', `${activity.start_time || ''}${activity.end_time ? `–${activity.end_time}` : ''}`);
-      time.setAttribute('aria-label', 'Activity time');
-      const body = addText(item, 'div', 'activity-body', '');
-      addText(body, 'b', '', activity.name);
-      addText(body, 'small', '', `${activity.area || 'Area not specified'} · ${activity.category || 'Activity'}`);
-      if (activity.description) addText(body, 'p', '', activity.description);
-      const estimate = Number(activity.estimated_entry_cost || 0) + Number(activity.estimated_local_transport_cost || 0);
-      addText(body, 'small', 'activity-estimate', `Est. ${money(estimate, 'INR')} for the group`);
+    $('staysLoading').classList.add('hidden');
+    const c = state.constraints || {};
+    const options = (result.transport_options || []).filter((o) => num(o.estimated_cost) !== null || o.summary);
+    const withDistance = options.find((o) => num(o.distance_km) !== null);
+    const routeBits = [`${c.origin} to ${c.destination}`];
+    if (withDistance) {
+      routeBits.push(`about ${Math.round(withDistance.distance_km).toLocaleString('en-IN')} km by road`);
+      if (num(withDistance.duration_minutes)) routeBits.push(`${Math.round(withDistance.duration_minutes / 6) / 10} hours driving`);
     }
-    if (day.lunch_break) addText(card, 'p', 'lunch-note', `Lunch break · ${day.lunch_break}`);
-    if (day.alternatives?.length) addText(card, 'p', 'alternative-note', `Alternatives: ${day.alternatives.join(', ')}`);
+    $('transportRoute').textContent = routeBits.join(', ');
+
+    const list = $('transportOptions'); list.replaceChildren();
+    const costs = options.map((o) => num(o.estimated_cost)).filter((v) => v !== null);
+    const max = Math.max(...costs, 1); const min = Math.min(...costs);
+    for (const o of options) {
+      const cost = num(o.estimated_cost);
+      list.append(h('li', null,
+        h('div', { class: 'mode-top' },
+          h('b', null, o.mode, cost !== null && cost === min ? h('span', { class: 'flag' }, 'Lowest') : null,
+            o.preference_match ? h('span', { class: 'flag alt' }, 'Your pick') : null),
+          h('strong', null, money(cost, o.currency))),
+        cost !== null ? h('div', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.max(6, (cost / max) * 100)}%` })) : null,
+        o.summary ? h('small', null, o.summary) : null));
+    }
+    const empty = $('transportEmpty');
+    empty.classList.toggle('hidden', options.length > 0);
+    empty.textContent = result.status === 'unavailable'
+      ? 'Map services did not answer, so there are no route estimates yet. Try again in a minute.'
+      : 'No route estimate is available for this trip.';
+
+    const stays = (result.stay_options || []);
+    const stack = $('stayOptions'); stack.replaceChildren();
+    for (const s of stays) {
+      const cat = String(s.category || '').toLowerCase();
+      const kind = cat.includes('hostel') ? 'hostel' : cat.includes('guest') ? 'guest' : cat.includes('hotel') ? 'hotel' : 'other';
+      const link = safeHttps(s.booking_url);
+      stack.append(h('article', { class: `stay ${kind}` },
+        h('div', { class: 'stay-top' }, h('h3', null, s.name),
+          num(s.estimated_nightly_cost) !== null ? h('span', { class: 'price' }, `${money(s.estimated_nightly_cost, s.currency)}/night`) : null),
+        h('p', null, [s.category, s.area].filter(Boolean).join(', ')),
+        num(s.estimated_total) !== null ? h('p', null, `About ${money(s.estimated_total, s.currency)} for the whole stay`) : null,
+        link ? h('p', null, h('a', { href: link, target: '_blank', rel: 'noopener noreferrer' }, cat.includes('search') ? 'Search the map' : 'Visit website')) : null));
+    }
+    const sEmpty = $('staysEmpty');
+    sEmpty.classList.toggle('hidden', stays.length > 0);
+    sEmpty.textContent = result.status === 'unavailable'
+      ? 'Map services did not answer, so no places to stay are listed yet.'
+      : 'No named places to stay were found near this destination on OpenStreetMap.';
   }
-  const notes = [
-    ...(data.agent_notes || []),
-    data.total_estimated_cost !== undefined ? `Total sightseeing estimate: ${money(data.total_estimated_cost, 'INR')}.` : '',
-    data.budget_guidance?.how_calculated || '',
-  ].filter(Boolean);
-  $('sightseeingNotes').textContent = notes.join(' ');
-  $('sightseeingJson').textContent = JSON.stringify(response.trip_state || data, null, 2);
-  if (response.trip_state) $('stateJson').textContent = JSON.stringify(response.trip_state, null, 2);
-}
-async function loadSightseeing(state) {
-  const section = $('sightseeingPreview');
-  const constraints = state.constraints || {};
-  section.classList.remove('hidden');
-  $('sightseeingResults').classList.add('hidden');
-  $('sightseeingLoading').classList.remove('hidden');
-  $('sightseeingStatus').textContent = 'BUILDING ROUTE';
-  const duration = constraints.duration_days;
-  if (!constraints.destination || !duration) {
-    $('sightseeingLoading').classList.add('hidden');
-    $('sightseeingResults').classList.remove('hidden');
-    $('sightseeingStatus').textContent = 'NEEDS TRIP LENGTH';
-    $('sightseeingSummary').textContent = 'Add the destination and number of days to build a day-by-day sightseeing plan.';
-    $('daysGrid').replaceChildren();
-    $('sightseeingNotes').textContent = 'No API key is needed. The planner will use curated local places or free OpenStreetMap data.';
-    return;
-  }
-  try {
-    const response = await fetch('/api/sightseeing', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ trip_state: state })
+
+  // ---------- 3. days ----------
+  function renderDays(result) {
+    $('daysLoading').classList.add('hidden');
+    const days = result.daily_itinerary || [];
+    const badge = $('daysSource');
+    const src = String(result.data_source || '');
+    badge.className = `badge ${src === 'generic_fallback' ? 'warn' : ''}`.trim();
+    badge.textContent = src === 'local_dataset' ? 'Curated places' : src === 'openstreetmap' ? 'OpenStreetMap places'
+      : src.startsWith('ai_generated') ? 'AI suggestions' : src === 'generic_fallback' ? 'General ideas, check locally' : '';
+    const empty = $('daysEmpty');
+    if (result.status !== 'ok' || !days.length) {
+      $('dayPicker').replaceChildren(); $('dayDetail').replaceChildren();
+      empty.classList.remove('hidden');
+      empty.textContent = (result.agent_notes || [])[0] || 'Add a destination and the number of days to plan each day.';
+      return;
+    }
+    empty.classList.add('hidden');
+    const maxCost = Math.max(...days.map((d) => num(d.daily_estimated_cost) || 0), 1);
+    const picker = $('dayPicker'); picker.replaceChildren();
+    days.forEach((d, i) => {
+      const pct = Math.round(((num(d.daily_estimated_cost) || 0) / maxCost) * 100);
+      picker.append(h('button', { class: 'day-btn', role: 'tab', type: 'button', 'aria-selected': i === 0 ? 'true' : 'false', 'data-i': i, onclick: () => selectDay(days, i) },
+        h('span', { class: 'ring', style: `--p:${pct}` }, h('span', null, d.day)),
+        h('small', null, formatDate(d.date) || `Day ${d.day}`)));
     });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.detail || 'Sightseeing could not build the route.');
-    renderSightseeing(result);
-  } catch (error) {
-    $('sightseeingLoading').classList.add('hidden');
-    $('sightseeingStatus').textContent = 'LOOKUP UNAVAILABLE';
-    $('sightseeingResults').classList.remove('hidden');
-    $('sightseeingSummary').textContent = `${error.message} Intake and transport results are still available.`;
-    $('daysGrid').replaceChildren();
-    $('sightseeingNotes').textContent = '';
+    selectDay(days, 0);
   }
+  function selectDay(days, index) {
+    document.querySelectorAll('.day-btn').forEach((b, i) => b.setAttribute('aria-selected', i === index ? 'true' : 'false'));
+    const d = days[index];
+    const items = (d.activities || []).map((a) => {
+      const fee = num(a.estimated_entry_cost) > 0 ? `entry ${money(a.estimated_entry_cost)}` : 'free entry';
+      return h('li', null,
+        h('time', null, a.start_time || '', h('small', null, a.end_time ? `until ${a.end_time}` : '')),
+        h('div', null, h('b', null, a.name),
+          h('span', null, [a.area, a.category].filter(Boolean).join(', ')),
+          h('span', null, `${fee}, travel about ${money(a.estimated_local_transport_cost)}`),
+          a.opening_hours ? h('span', null, `Open ${a.opening_hours}`) : null));
+    });
+    if (d.lunch_break) items.splice(lunchIndex(d), 0, h('li', null, h('time', null, d.lunch_break.split('-')[0]), h('div', { class: 'lunch' }, 'Lunch break')));
+    if (!items.length) items.push(h('li', null, h('time', null, ''), h('div', null, h('b', null, 'Free day'), h('span', null, 'Rest, wander, or pick one of the ideas on the right.'))));
+
+    const maxCost = Math.max(...days.map((x) => num(x.daily_estimated_cost) || 0), 1);
+    const chart = h('div', { class: 'chart', role: 'group', 'aria-label': 'Estimated cost per day' },
+      days.map((x, i) => h('button', { type: 'button', 'aria-pressed': i === index ? 'true' : 'false', 'aria-label': `Day ${x.day}: ${money(x.daily_estimated_cost)}`,
+        style: `height:${Math.max(8, ((num(x.daily_estimated_cost) || 0) / maxCost) * 100)}%`, onclick: () => selectDay(days, i) })));
+    const labels = h('div', { class: 'chart-labels', 'aria-hidden': 'true' }, days.map((x) => h('span', null, `D${x.day}`)));
+    const alts = (d.alternatives || []).length
+      ? h('div', { class: 'alts' }, h('p', null, 'Swap ideas nearby'), h('div', null, d.alternatives.map((a) => h('span', null, a))))
+      : null;
+
+    $('dayDetail').replaceChildren(
+      h('div', null, h('h3', null, d.theme || `Day ${d.day}`), h('p', { class: 'areas' }, (d.areas || []).join(', ') || 'Open day'), h('ol', { class: 'timeline' }, items)),
+      h('div', { class: 'side' },
+        h('div', { class: 'day-sum' }, h('span', null, `Day ${d.day} estimate for the group`), h('strong', null, money(d.daily_estimated_cost)), chart, labels),
+        alts));
+  }
+  function lunchIndex(d) {
+    const start = (d.lunch_break || '').split('-')[0];
+    const i = (d.activities || []).findIndex((a) => (a.start_time || '') >= start);
+    return i === -1 ? (d.activities || []).length : i;
+  }
+
+  // ---------- 4. spend ----------
+  function renderSpend(state, sight) {
+    const c = state.constraints || {};
+    const inr = String(c.budget_currency || 'INR').toUpperCase() === 'INR';
+    const parts = [
+      ['Getting there', num(state.transport?.total_cost), '#F2876A'],
+      ['Stay', num(state.stay?.total_cost), '#F5C84B'],
+      ['Sightseeing', num(sight?.total_estimated_cost), '#6F6AF2'],
+    ];
+    const known = parts.filter(([, v]) => v !== null);
+    const total = known.reduce((s, [, v]) => s + v, 0);
+    const budget = inr ? num(c.budget_total) : null;
+    const scale = Math.max(budget || 0, total, 1);
+    const R = 80, C = 2 * Math.PI * R;
+    let offset = 0;
+    const arcs = [`<circle cx="100" cy="100" r="${R}" fill="none" stroke="#FFFFFF" stroke-width="26"/>`];
+    for (const [, v, color] of known) {
+      const len = (v / scale) * C;
+      arcs.push(`<circle cx="100" cy="100" r="${R}" fill="none" stroke="${color}" stroke-width="26" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-offset}"/>`);
+      offset += len;
+    }
+    $('gauge').innerHTML = arcs.join(''); // numbers and fixed colours only
+    $('spendTotal').textContent = money(total);
+    $('spendOf').textContent = budget ? `of ${money(budget)} budget` : 'estimated so far';
+    const legend = parts.map(([label, v, color]) => h('li', null, h('i', { style: `background:${color}` }), h('span', null, label), h('b', null, v === null ? 'No estimate' : money(v))));
+    if (budget) legend.push(h('li', null, h('i', { style: 'background:#FFFFFF' }), h('span', null, 'Left for food and extras'), h('b', null, money(Math.max(0, budget - total)))));
+    $('spendLegend').replaceChildren(...legend);
+    const note = $('spendNote');
+    note.classList.toggle('over', Boolean(budget && total > budget));
+    note.textContent = !budget
+      ? (inr ? 'Add a budget to see how much is left for food and extras.' : `Estimates are in rupees, so they are not compared with your ${c.budget_currency} budget.`)
+      : total > budget
+        ? `These estimates are ${money(total - budget)} over budget before food. Try the cheapest route or a hostel.`
+        : parts.slice(0, 2).some(([, v]) => v === null)
+          ? 'Route or stay prices are missing, so this total is incomplete. Food and shopping are not included.'
+          : 'Uses the lowest route and stay estimates. Food and shopping are not included.';
+  }
+
+  // ---------- notes ----------
+  function renderNotes(state, transport, sight) {
+    const notes = [...(state.assumptions || []), ...(transport?.notes || []), ...(sight?.agent_notes || [])];
+    $('notesList').replaceChildren(...[...new Set(notes)].map((n) => h('li', null, n)));
+    $('stateJson').textContent = JSON.stringify(state, null, 2);
+  }
+
+  // ---------- the crew pipeline ----------
+  function resetResults() {
+    $('results').classList.add('hidden');
+    for (const id of ['transportLoading', 'staysLoading', 'daysLoading']) $(id).classList.remove('hidden');
+    for (const id of ['transportOptions', 'stayOptions', 'dayPicker', 'dayDetail']) $(id).replaceChildren();
+    for (const id of ['transportEmpty', 'staysEmpty', 'daysEmpty']) $(id).classList.add('hidden');
+    $('transportRoute').textContent = ''; $('daysSource').textContent = '';
+    for (const a of ['intake', 'transport', 'sightseeing']) setAgent(a, 'idle');
+  }
+  function setBusy(busy) {
+    running = busy;
+    sendButton.disabled = busy;
+    sendButton.classList.toggle('busy', busy);
+    sendButton.setAttribute('aria-label', busy ? 'Planning your trip' : 'Plan my trip');
+  }
+
+  async function planTrip(event) {
+    event?.preventDefault();
+    if (running) return;
+    const text = input.value.trim();
+    if (text.length < 5) {
+      toast('Tell me a little more: where, how many days and your budget.');
+      input.focus();
+      return;
+    }
+    resetResults();
+    setBusy(true);
+    addMessage('user', text);
+    input.value = '';
+
+    let state;
+    try {
+      setAgent('intake', 'working');
+      state = (await postJSON('/api/intake', { request: text })).trip_state;
+    } catch (error) {
+      setAgent('intake', 'error');
+      addMessage('error', `I couldn't read that trip: ${error.message}`);
+      setBusy(false);
+      return;
+    }
+    const c = state.constraints || {};
+    setAgent('intake', state.ready_for_planning ? 'done' : 'warn');
+    const summary = [c.duration_days ? `${c.duration_days} days` : null, c.destination ? `in ${c.destination}` : null,
+      c.origin ? `from ${c.origin}` : null, `for ${c.group_size || 1}`].filter(Boolean).join(' ');
+    const questions = (state.clarifying_questions || []).slice(0, 4);
+    addMessage('agent', c.destination ? `Got it: ${summary}. Passing it to the crew.` : "I didn't catch a destination yet.",
+      questions.length ? h('div', { class: 'ask' }, questions.map((q) => h('span', null, q))) : null);
+    renderBrief(state);
+    $('results').classList.remove('hidden');
+    renderNotes(state);
+
+    // Transport & stay
+    let transport = null;
+    if (c.origin && c.destination) {
+      try {
+        setAgent('transport', 'working');
+        const res = await postJSON('/api/transport-stay', { trip_state: state });
+        transport = res.result || {};
+        state = res.trip_state || state;
+        renderTransport(transport, state);
+        setAgent('transport', transport.status === 'ok' ? 'done' : 'warn', transport.status === 'ok' ? 'Done' : 'Partial');
+      } catch (error) {
+        setAgent('transport', 'error');
+        renderTransport({ status: 'unavailable' }, state);
+        addMessage('error', `Transport & stay is unavailable right now: ${error.message}`);
+      }
+    } else {
+      setAgent('transport', 'warn');
+      renderTransport({ status: 'needs_input' }, state);
+      $('transportEmpty').textContent = 'Tell me which city you are leaving from to compare buses, trains and flights.';
+      $('staysEmpty').textContent = 'Places to stay appear once the destination and starting city are known.';
+    }
+
+    // Sightseeing & route
+    let sight = null;
+    try {
+      setAgent('sightseeing', 'working');
+      const res = await postJSON('/api/sightseeing', { trip_state: state });
+      sight = res.result || {};
+      state = res.trip_state || state;
+      renderDays(sight);
+      setAgent('sightseeing', sight.status === 'ok' ? (sight.data_source === 'generic_fallback' ? 'warn' : 'done') : 'warn',
+        sight.status === 'ok' ? (sight.data_source === 'generic_fallback' ? 'General ideas' : 'Done') : 'Needs info');
+    } catch (error) {
+      setAgent('sightseeing', 'error');
+      renderDays({ status: 'error', agent_notes: [`The day planner is unavailable right now: ${error.message}`] });
+    }
+
+    renderSpend(state, sight);
+    renderNotes(state, transport, sight);
+    if (sight?.status === 'ok') addMessage('agent', `Your ${sight.daily_itinerary.length}-day plan is ready below. Every price is an estimate.`);
+    setBusy(false);
+    $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ---------- wiring ----------
+  $('composer').addEventListener('submit', planTrip);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); planTrip(); } });
+  document.querySelectorAll('[data-prompt]').forEach((b) => b.addEventListener('click', () => { input.value = b.dataset.prompt; input.focus(); }));
+  loadStatus();
 }
-function renderList(id, items, emptyText) {
-  const list = $(id); list.replaceChildren();
-  const values = items?.length ? items : [emptyText];
-  for (const value of values) { const li = document.createElement('li'); li.textContent = value; list.append(li); }
-}
-function renderState(state) {
-  const c = state.constraints || {};
-  const destination = c.destination || 'Destination not set';
-  const duration = c.duration_days ? `${c.duration_days} days` : 'Dates / duration needed';
-  const origin = c.origin ? `from ${c.origin}` : 'origin to confirm';
-  $('tripSummary').textContent = `${duration} in ${destination}, ${origin}. ${state.ready_for_planning ? 'The trip has the key details for a planning handoff.' : 'Add the essentials marked below before handing this trip to the next agents.'}`;
-  const values = [
-    ['Travel dates', c.start_date ? `${formatDate(c.start_date)}${c.end_date ? ` – ${formatDate(c.end_date)}` : ''}` : 'Not specified'],
-    ['Budget', c.budget_total ? `${c.budget_currency} ${Number(c.budget_total).toLocaleString()}` : 'Not specified'],
-    ['Travelers', c.group_size || 1], ['Pace', c.pace || 'balanced'],
-    ['Interests', c.interests?.length ? c.interests.join(', ') : 'Not specified'],
-    ['Getting there', c.transport_preference?.length ? c.transport_preference.join(', ') : 'Flexible / not specified'],
-    ['Stay preference', c.accommodation_preference || 'Not specified'],
-    ['Travel vibe', c.travel_vibe || 'Not specified']
-  ];
-  const grid = $('detailGrid'); grid.replaceChildren();
-  for (const [label, value] of values) { const card = document.createElement('div'); card.className = 'detail'; const name = document.createElement('span'); name.textContent = label; const data = document.createElement('b'); data.textContent = value; card.append(name, data); grid.append(card); }
-  renderList('questionsList', state.clarifying_questions, 'No follow-up questions from this first pass. You can still change the trip request and parse it again.');
-  renderList('missingList', state.missing_info, 'No essential details missing from this first pass.');
-  renderList('assumptionList', state.assumptions, 'No defaults or assumptions applied.');
-  $('stateJson').textContent = JSON.stringify(state, null, 2);
-  const pill = $('readyPill'); pill.textContent = state.ready_for_planning ? 'READY FOR NEXT AGENTS' : 'NEEDS YOUR INPUT'; pill.classList.toggle('ready', state.ready_for_planning);
-  $('result').classList.remove('hidden');
-}
-async function parseRequest() {
-  const request = input.value.trim();
-  $('result').classList.add('hidden');
-  $('transportPreview').classList.add('hidden');
-  $('sightseeingPreview').classList.add('hidden');
-  if (request.length < 5) { toast('Tell the Intake Agent a little about your trip first.'); input.focus(); return; }
-  button.disabled = true; button.innerHTML = 'Intake Agent thinking… <b>◌</b>';
-  try {
-    const response = await fetch('/api/intake', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ request }) });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.detail || 'The Intake Agent could not parse that request.');
-    renderState(result.trip_state);
-    const sharedState = await loadTransportStay(result.trip_state);
-    await loadSightseeing(sharedState);
-    $('result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  } catch (error) { toast(error.message); }
-  finally { button.disabled = false; button.innerHTML = 'Understand my trip <b>↗</b>'; }
-}
-button.addEventListener('click', parseRequest);
-document.querySelectorAll('[data-prompt]').forEach(el => el.addEventListener('click', () => { input.value = el.dataset.prompt; input.focus(); }));
-document.addEventListener('keydown', event => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') parseRequest(); });
-getStatus();
