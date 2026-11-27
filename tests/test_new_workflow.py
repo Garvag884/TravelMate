@@ -52,7 +52,7 @@ def test_transport_stay_composes_route_and_stay_estimates(monkeypatch):
     assert result["status"] == "ok"
     assert result["transport_options"]
     assert result["stay_options"][0]["estimated_total"] == 1600
-    assert result["destination_latitude"] == 26.9
+    assert abs(result["destination_latitude"] - 26.9) < 0.05  # curated town centre (data/attractions.json)
     assert result["estimated_total"] is not None
 
 
@@ -68,9 +68,10 @@ def test_transport_stay_keeps_partial_results_when_map_services_fail(monkeypatch
     result = transport_agent.transport_stay_agent({"origin": "Delhi", "destination": "Jaipur"})
     assert result["status"] == "partial"
     assert any("temporarily unavailable" in note for note in result["notes"])
-    assert result["stay_options"][0]["category"] == "OpenStreetMap search"
+    assert result["stay_options"][0]["category"] == "Map search"
     assert result["stay_options"][0]["estimated_total"] is None
-    assert result["stay_options"][0]["booking_url"].startswith("https://www.openstreetmap.org/search?")
+    # A Google Maps search that always shows places (the old OpenStreetMap query opened an empty map).
+    assert result["stay_options"][0]["booking_url"].startswith("https://www.google.com/maps/search/?api=1&query=hotels%20in%20Jaipur")
 
 
 def test_unknown_destination_uses_openstreetmap_pois(monkeypatch):
@@ -91,3 +92,32 @@ def test_unknown_destination_uses_openstreetmap_pois(monkeypatch):
     assert result["data_source"] == "openstreetmap"
     assert result["daily_itinerary"]
     assert any("OpenStreetMap" in note for note in result["agent_notes"])
+
+
+def test_stays_are_searched_near_the_town_not_the_middle_of_a_state(monkeypatch):
+    # Nominatim's "Goa" is the middle of the state (inland). The curated centre is Panaji.
+    monkeypatch.setattr(transport_agent, "geocode", lambda place: {
+        "lat": "15.35", "lon": "74.05", "display_name": place, "addresstype": "state", "place_rank": 8})
+    monkeypatch.setattr(transport_agent, "driving_route", lambda *_: {"distance": 560000, "duration": 36000})
+    seen = []
+    def stays(point, radius=3500):
+        seen.append((round(float(point["lat"]), 2), radius))
+        return [{"tags": {"name": f"Stay {i}", "tourism": "hotel"}, "lat": 15.49, "lon": 73.83} for i in range(3)]
+    monkeypatch.setattr(transport_agent, "nearby_stays", stays)
+    result = transport_agent.transport_stay_agent({"origin": "Bangalore", "destination": "Goa", "travelers": 2})
+    assert seen[0][0] == 15.49                      # Panaji, from data/attractions.json
+    assert round(result["destination_latitude"], 2) == 15.49
+    assert len(result["stay_options"]) == 3
+
+
+def test_stay_search_widens_until_places_are_found(monkeypatch):
+    monkeypatch.setattr(transport_agent, "geocode", lambda place: {"lat": "11.0", "lon": "76.0", "display_name": place})
+    monkeypatch.setattr(transport_agent, "driving_route", lambda *_: {"distance": 300000, "duration": 18000})
+    radii = []
+    def stays(point, radius=3500):
+        radii.append(radius)
+        return [] if radius < 20000 else [{"tags": {"name": f"Lodge {i}", "tourism": "guest_house"}, "lat": 11, "lon": 76} for i in range(4)]
+    monkeypatch.setattr(transport_agent, "nearby_stays", stays)
+    result = transport_agent.transport_stay_agent({"origin": "Bangalore", "destination": "Ooty"})
+    assert radii == [3500, 9000, 20000]
+    assert result["stay_options"][0]["name"].startswith("Lodge")

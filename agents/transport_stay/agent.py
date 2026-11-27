@@ -112,6 +112,44 @@ def nearby_stays(place: dict, radius_m: int = 3500) -> list[dict]:
     return _cached_json(key, fetch)
 
 
+STAY_SEARCH_RADII_M = (3500, 9000, 20000)
+
+
+def _curated_center(place: str) -> tuple[float, float] | None:
+    """Town centre from data/attractions.json (e.g. Goa -> Panaji), better than a state's midpoint."""
+    try:
+        from agents.sightseeing import load_destination
+        local = load_destination(place)
+        return (float(local["center"][0]), float(local["center"][1])) if local else None
+    except Exception:
+        return None
+
+
+def stay_search_point(place: str, geocoded: dict) -> dict:
+    """Where to look for stays: the curated town centre if we know one, else the map result."""
+    center = _curated_center(place)
+    if center:
+        return {**geocoded, "lat": str(center[0]), "lon": str(center[1])}
+    return geocoded
+
+
+def find_stays(point: dict, wide_area: bool) -> list[dict]:
+    """Ask OpenStreetMap for named stays, widening the circle until a few turn up."""
+    radii = STAY_SEARCH_RADII_M if not wide_area else STAY_SEARCH_RADII_M[1:]
+    found: list[dict] = []
+    for radius in radii:
+        found = nearby_stays(point, radius) or []
+        named = [e for e in found if (e.get("tags") or {}).get("name")]
+        if len(named) >= 3:
+            return found
+    return found
+
+
+def maps_search_url(query: str) -> str:
+    """Google Maps search link (official Maps URLs format, free, no key)."""
+    return f"https://www.google.com/maps/search/?api=1&query={quote(query)}"
+
+
 def _stay_candidate(element: dict) -> StayOption | None:
     tags = element.get("tags") or {}
     name = (tags.get("name") or "").strip()
@@ -180,7 +218,7 @@ def transport_stay_agent(trip: dict | TransportStayRequest) -> dict:
             f"{destination.get('display_name', request.destination)}. Check that these are the intended places."
         )
         try:
-            route = driving_route(origin, destination)
+            route = driving_route(origin, stay_search_point(request.destination, destination))
         except requests.RequestException as exc:
             route = None
             notes.append(f"Driving route service is temporarily unavailable ({type(exc).__name__}); stay lookup will continue.")
@@ -222,8 +260,12 @@ def transport_stay_agent(trip: dict | TransportStayRequest) -> dict:
             else:
                 notes.append(f"Sample fares are only configured for INR; no transport prices were estimated in {request.currency.upper()}.")
 
+        point = stay_search_point(request.destination, destination)
+        wide_area = point is destination and (
+            str(destination.get("addresstype", "")).lower() in {"state", "region", "province", "county", "state_district", "district", "country"}
+            or (isinstance(destination.get("place_rank"), int) and destination["place_rank"] <= 12))
         try:
-            raw_stays = nearby_stays(destination)
+            raw_stays = find_stays(point, wide_area)
         except requests.RequestException as exc:
             raw_stays = []
             notes.append(f"Nearby stay search is temporarily unavailable ({type(exc).__name__}); retry later.")
@@ -245,11 +287,11 @@ def transport_stay_agent(trip: dict | TransportStayRequest) -> dict:
             # Keep the stay step useful during public Overpass outages or sparse
             # map coverage, without inventing property names, prices, or availability.
             stays = [StayOption(
-                name=f"Search accommodations near {request.destination}",
-                category="OpenStreetMap search",
-                area="Opens a free map search; verify prices and availability with each property.",
-                source="OpenStreetMap search, not a verified property listing",
-                booking_url=f"https://www.openstreetmap.org/search?query={quote('hotel hostel guest house near ' + request.destination)}",
+                name=f"Hotels in {request.destination}",
+                category="Map search",
+                area="Opens Google Maps with places to stay; check prices and availability with each property.",
+                source="Google Maps search link, not a verified property listing",
+                booking_url=maps_search_url(f"hotels in {request.destination}"),
             )]
         nights, night_note = _nights(request)
         notes.append(night_note)
@@ -283,8 +325,8 @@ def transport_stay_agent(trip: dict | TransportStayRequest) -> dict:
             destination=request.destination,
             matched_origin=origin.get("display_name"),
             matched_destination=destination.get("display_name"),
-            destination_latitude=float(destination["lat"]),
-            destination_longitude=float(destination["lon"]),
+            destination_latitude=float(stay_search_point(request.destination, destination)["lat"]),
+            destination_longitude=float(stay_search_point(request.destination, destination)["lon"]),
             transport_options=transport_options,
             stay_options=stays,
             estimated_total=estimated_total,

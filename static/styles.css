@@ -271,3 +271,14 @@ footer { max-width: 1240px; margin: 34px auto 0; padding: 18px max(4vw, 16px) 30
 .changes ol { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.45; }
 .changes li + li { margin-top: 6px; }
 .changes .saved { font-weight: 700; color: #1B7A45; white-space: nowrap; }
+
+/* ---------- map links ---------- */
+.maplink { display: inline-flex; align-items: center; gap: 6px; color: inherit; font-weight: 700; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.maplink::before { content: ""; width: 10px; height: 10px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: currentColor; flex: none; }
+.maplink.small { font-size: 13px; margin-top: 4px; color: var(--mustard); }
+.maplink.dayroute { margin: 0 0 12px; padding: 8px 14px; border-radius: 99px; background: var(--mustard); color: var(--ink); text-decoration: none; min-height: 40px; }
+.maplink.dayroute:hover { filter: brightness(1.05); }
+.route .maplink { margin-left: 4px; font-size: 14px; }
+.stay .links { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.alts .alt-chip { background: #4A4A4E; border-radius: 99px; padding: 5px 11px; font-size: 13px; color: var(--text-on-dark); text-decoration: none; }
+.alts .alt-chip:hover { background: #5A5A60; }

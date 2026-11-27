@@ -68,6 +68,18 @@
     return node;
   }
   const refOf = (cat) => S.state?.selection?.[cat]?.ref || null;
+  // Google Maps links (official "Maps URLs" format: free, no key, open in the app on phones).
+  const dest = () => S.state?.constraints?.destination || '';
+  const mapsSearch = (query) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+  const placeQuery = (name) => (dest() && !String(name).toLowerCase().includes(dest().toLowerCase()) ? `${name}, ${dest()}` : String(name));
+  function mapsRoute(stops, mode = 'driving') {
+    const q = stops.map(placeQuery);
+    if (q.length < 2) return q.length ? mapsSearch(q[0]) : null;
+    const params = new URLSearchParams({ api: '1', origin: q[0], destination: q[q.length - 1], travelmode: mode });
+    if (q.length > 2) params.set('waypoints', q.slice(1, -1).slice(0, 8).join('|'));
+    return `https://www.google.com/maps/dir/?${params.toString()}`;
+  }
+  const extLink = (href, text, cls = 'maplink') => h('a', { class: cls, href, target: '_blank', rel: 'noopener noreferrer' }, text);
 
   // ---------- crew status + chat ----------
   const AGENT_TEXT = { idle: 'Ready', working: 'Working', done: 'Done', warn: 'Needs info', error: 'Unavailable' };
@@ -154,7 +166,8 @@
       routeBits.push(`about ${Math.round(withDistance.distance_km).toLocaleString('en-IN')} km by road`);
       if (num(withDistance.duration_minutes)) routeBits.push(`${Math.round(withDistance.duration_minutes / 6) / 10} hours driving`);
     }
-    $('transportRoute').textContent = routeBits.join(', ');
+    $('transportRoute').replaceChildren(routeBits.join(', '), routeBits.length ? ' ' : '',
+      c.origin && c.destination ? extLink(`https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', origin: c.origin, destination: c.destination }).toString()}`, 'See the route on Google Maps') : '');
     const chosen = refOf('transport');
     const locked = S.state?.selection?.transport?.locked;
 
@@ -222,7 +235,7 @@
           h('div', { class: 'stay-top' }, h('h3', null, o.name), h('span', { class: 'price' }, `${money(o.price_per_night)}/night`)),
           h('p', { class: 'meta' }, [o.hotel_class || o.type, o.rating ? `rated ${o.rating}${o.reviews ? ` (${Number(o.reviews).toLocaleString('en-IN')} reviews)` : ''}` : null].filter(Boolean).join(', ')),
           h('p', null, `About ${money(o.total_price)} for the stay${lh.rooms_assumed > 1 ? ` (${lh.rooms_assumed} rooms)` : ''}`),
-          link ? h('p', null, h('a', { href: link, target: '_blank', rel: 'noopener noreferrer' }, 'Hotel website')) : null),
+          h('p', { class: 'links' }, extLink(mapsSearch(placeQuery(o.name)), 'View on map'), link ? extLink(link, 'Hotel website') : null)),
         chosen === `live:${i}`, () => choose('stay', `live:${i}`));
       }));
     }
@@ -235,9 +248,11 @@
       return radio(h('article', { class: `stay ${kind}` },
         h('div', { class: 'stay-top' }, h('h3', null, s.name),
           num(s.estimated_nightly_cost) !== null ? h('span', { class: 'price' }, `about ${money(s.estimated_nightly_cost)}/night`) : null),
-        h('p', null, [s.category, s.area, chosen === ref && locked ? 'kept as your choice' : null].filter(Boolean).join(', ')),
+        h('p', null, (cat.includes('search') ? [s.area] : [s.category, s.area, chosen === ref && locked ? 'kept as your choice' : null]).filter(Boolean).join(', ')),
         num(s.estimated_total) !== null ? h('p', null, `Estimated ${money(s.estimated_total)} for the stay`) : null,
-        link ? h('p', null, h('a', { href: link, target: '_blank', rel: 'noopener noreferrer' }, cat.includes('search') ? 'Search the map' : 'Visit website')) : null),
+        cat.includes('search')
+          ? h('p', { class: 'links' }, extLink(link || mapsSearch(`hotels in ${dest()}`), `Find hotels in ${dest()} on Google Maps`))
+          : h('p', { class: 'links' }, extLink(mapsSearch(placeQuery(s.name)), 'View on map'), link ? extLink(link, 'Website') : null)),
       chosen === ref, () => choose('stay', ref));
     }));
     const empty = $('staysEmpty');
@@ -348,7 +363,8 @@
         h('div', null, h('b', null, a.name),
           h('span', null, [a.area, a.category].filter(Boolean).join(', ')),
           h('span', null, `${fee}, travel about ${money(a.estimated_local_transport_cost)}`),
-          a.opening_hours ? h('span', null, `Open ${a.opening_hours}`) : null));
+          a.opening_hours ? h('span', null, `Open ${a.opening_hours}`) : null,
+          extLink(mapsSearch(placeQuery(a.name)), 'Map', 'maplink small')));
     });
     if (d.lunch_break) {
       const start = d.lunch_break.split('-')[0];
@@ -362,10 +378,14 @@
         style: `height:${Math.max(8, ((num(x.daily_estimated_cost) || 0) / maxCost) * 100)}%`, onclick: () => selectDay(days, i) })));
     const labels = h('div', { class: 'chart-labels', 'aria-hidden': 'true' }, days.map((x) => h('span', null, `D${x.day}`)));
     const alts = (d.alternatives || []).length
-      ? h('div', { class: 'alts' }, h('p', null, 'Swap ideas nearby'), h('div', null, d.alternatives.map((a) => h('span', null, a))))
+      ? h('div', { class: 'alts' }, h('p', null, 'Swap ideas nearby'), h('div', null, d.alternatives.map((a) => extLink(mapsSearch(placeQuery(String(a).replace(/\s*\(.*\)\s*$/, ''))), a, 'alt-chip'))))
       : null;
+    const stops = (d.activities || []).map((a) => a.name);
+    const route = stops.length ? mapsRoute(stops) : null;
     $('dayDetail').replaceChildren(
-      h('div', null, h('h3', null, d.theme || `Day ${d.day}`), h('p', { class: 'areas' }, (d.areas || []).join(', ') || 'Open day'), h('ol', { class: 'timeline' }, items)),
+      h('div', null, h('h3', null, d.theme || `Day ${d.day}`), h('p', { class: 'areas' }, (d.areas || []).join(', ') || 'Open day'),
+        route ? extLink(route, stops.length > 1 ? `Open day ${d.day} route in Google Maps` : 'Open in Google Maps', 'maplink dayroute') : null,
+        h('ol', { class: 'timeline' }, items)),
       h('div', { class: 'side' },
         h('div', { class: 'day-sum' }, h('span', null, `Day ${d.day} estimate for the group`), h('strong', null, money(d.daily_estimated_cost)), chart, labels),
         alts));
