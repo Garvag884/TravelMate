@@ -416,3 +416,42 @@ def test_output_is_json_and_matches_schema(state):
 def test_no_budget_does_not_add_pricey_extras_nobody_asked_for():
     r = sightseeing_agent({"destination": "Jaipur", "days": 4, "travelers": 2})
     assert "Hot air balloon ride" not in {a["name"] for a in all_activities(r)}
+
+
+# ---------------------------------------------------------------- swap an idea into a day
+from agents.sightseeing import swap_into_day  # noqa: E402
+
+
+def _jaipur_plan(pace="relaxed"):
+    trip = {"destination": "Jaipur", "days": 2, "travelers": 2, "budget": 35000, "interests": ["history"], "pace": pace}
+    return trip, sightseeing_agent(trip)
+
+
+def test_swap_adds_an_idea_and_makes_room_on_a_full_day():
+    trip, plan = _jaipur_plan()
+    day = plan["daily_itinerary"][0]
+    idea = day["alternatives"][0]
+    out = swap_into_day(trip, plan, 1, idea)
+    assert out["ok"], out["message"]
+    names = [a["name"] for a in out["sightseeing"]["daily_itinerary"][0]["activities"]]
+    assert idea.split(" (")[0] in names and len(names) <= 2              # relaxed pace: max 2 stops
+    alts = out["sightseeing"]["daily_itinerary"][0]["alternatives"]
+    assert any("swapped out" in a for a in alts)                           # the removed stop is offered back
+    assert out["sightseeing"]["total_estimated_cost"] == pytest.approx(
+        sum(d["daily_estimated_cost"] for d in out["sightseeing"]["daily_itinerary"]))
+    assert plan["daily_itinerary"][0]["activities"] != out["sightseeing"]["daily_itinerary"][0]["activities"]
+
+
+def test_swap_refuses_duplicates_unknown_places_and_bad_days():
+    trip, plan = _jaipur_plan()
+    planned = plan["daily_itinerary"][1]["activities"][0]["name"]
+    assert not swap_into_day(trip, plan, 1, planned)["ok"]
+    assert "Couldn't find" in swap_into_day(trip, plan, 1, "Eiffel Tower")["message"]
+    assert "no day 5" in swap_into_day(trip, plan, 5, "Hawa Mahal")["message"]
+
+
+def test_swap_ignores_notes_in_the_idea_label():
+    trip, plan = _jaipur_plan(pace="fast")
+    alt = plan["daily_itinerary"][0]["alternatives"][0]
+    out = swap_into_day(trip, plan, 1, f"{alt.split(' (')[0]} (higher cost, ~Rs.200/person)")
+    assert out["ok"], out["message"]

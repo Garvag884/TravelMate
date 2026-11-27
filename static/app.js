@@ -79,6 +79,33 @@
     if (q.length > 2) params.set('waypoints', q.slice(1, -1).slice(0, 8).join('|'));
     return `https://www.google.com/maps/dir/?${params.toString()}`;
   }
+  // ---------- undo: snapshots taken before every change ----------
+  const undoStack = [];
+  function snapshot(label) {
+    undoStack.push({ label, data: structuredClone({ state: S.state, transport: S.transport, sight: S.sight, budget: S.budget }) });
+    if (undoStack.length > 15) undoStack.shift();
+    updateUndo();
+  }
+  function updateUndo() {
+    const b = $('undoButton'); const last = undoStack[undoStack.length - 1];
+    b.classList.toggle('hidden', !last);
+    if (last) b.textContent = `Undo: ${last.label.length > 28 ? `${last.label.slice(0, 27)}…` : last.label}`;
+  }
+  function undo() {
+    if (S.running || !undoStack.length) return;
+    const { label, data } = undoStack.pop();
+    Object.assign(S, data);
+    renderAll();
+    addMessage('agent', `Undid “${label}”.`);
+    trace('coordinator', 'restored the plan from before that change. No agent had to re-run.');
+    updateUndo();
+  }
+  function renderAll() {
+    fillForm(); renderBrief(); renderTransport(); renderStays(); renderDays(); renderSpend(); renderNotes();
+    setAgent('intake', 'done'); setAgent('transport', S.transport?.status === 'ok' ? 'done' : 'warn', S.transport?.status === 'ok' ? 'Done' : 'Partial');
+    setAgent('sightseeing', S.sight?.status === 'ok' ? 'done' : 'warn');
+    const L = S.budget?.ledger; setAgent('budget', L?.status === 'over' ? 'warn' : 'done', L?.status === 'over' ? 'Over budget' : 'Done');
+  }
   const extLink = (href, text, cls = 'maplink') => h('a', { class: cls, href, target: '_blank', rel: 'noopener noreferrer' }, text);
 
   // ---------- crew status + chat ----------
@@ -265,6 +292,7 @@
   // Tapping a route or stay locks it as the traveller's choice; only the Budget agent re-runs.
   async function choose(cat, ref) {
     if (S.running || refOf(cat) === ref && S.state.selection?.[cat]?.locked) return;
+    snapshot(cat === 'stay' ? 'pick a stay' : 'pick a route');
     S.state.selection = { ...(S.state.selection || {}), [cat]: { ref, locked: true, by: 'you' } };
     await withBusy(() => runAgents(['budget'], { quiet: true }));
   }
@@ -307,6 +335,7 @@
         const res = await postJSON('/api/live-prices', { trip_state: S.state, start_date: start });
         S.quota = res.quota || S.quota;
         if (res.status === 'not_configured') { S.liveEnabled = false; toast(res.message); return; }
+        snapshot('live prices');
         S.state.live_prices = res;
         const f = cheapestRef(res.flights?.options, 'total_price');
         const s = cheapestRef(res.hotels?.options, 'total_price');
@@ -353,6 +382,22 @@
     }));
     selectDay(days, Math.min(current, days.length - 1));
   }
+  async function swapIdea(dayNo, idea) {
+    if (S.running) return;
+    await withBusy(async () => {
+      try {
+        const res = await postJSON('/api/swap', { trip_state: S.state, day: dayNo, idea });
+        snapshot(`add ${String(idea).replace(/\s*\(.*\)\s*$/, '')}`);
+        S.state = res.trip_state;
+        S.sight = S.state.sightseeing;
+        trace('sightseeing', `${res.message.charAt(0).toLowerCase()}${res.message.slice(1)} Day ${dayNo} was re-timed.`);
+        renderDays();
+        await runAgents(['budget'], { quiet: true });
+      } catch (error) {
+        toast(error.message);
+      }
+    });
+  }
   function selectDay(days, index) {
     document.querySelectorAll('.day-btn').forEach((b, i) => b.setAttribute('aria-selected', i === index ? 'true' : 'false'));
     const d = days[index];
@@ -378,10 +423,13 @@
         style: `height:${Math.max(8, ((num(x.daily_estimated_cost) || 0) / maxCost) * 100)}%`, onclick: () => selectDay(days, i) })));
     const labels = h('div', { class: 'chart-labels', 'aria-hidden': 'true' }, days.map((x) => h('span', null, `D${x.day}`)));
     const alts = (d.alternatives || []).length
-      ? h('div', { class: 'alts' }, h('p', null, 'Swap ideas nearby'), h('div', null, d.alternatives.map((a) => extLink(mapsSearch(placeQuery(String(a).replace(/\s*\(.*\)\s*$/, ''))), a, 'alt-chip'))))
+      ? h('div', { class: 'alts' }, h('p', null, 'Swap ideas nearby'),
+        h('div', null, d.alternatives.map((a) => h('button', { type: 'button', class: 'alt-chip', 'aria-label': `Add ${a} to day ${d.day}`, onclick: () => swapIdea(d.day, a) }, a))),
+        h('p', { class: 'alt-hint' }, 'Tap an idea to add it to this day. If the day is full, the last stop makes room.'))
       : null;
     const stops = (d.activities || []).map((a) => a.name);
     const route = stops.length ? mapsRoute(stops) : null;
+    renderMap(d);
     $('dayDetail').replaceChildren(
       h('div', null, h('h3', null, d.theme || `Day ${d.day}`), h('p', { class: 'areas' }, (d.areas || []).join(', ') || 'Open day'),
         route ? extLink(route, stops.length > 1 ? `Open day ${d.day} route in Google Maps` : 'Open in Google Maps', 'maplink dayroute') : null,
@@ -389,6 +437,73 @@
       h('div', { class: 'side' },
         h('div', { class: 'day-sum' }, h('span', null, `Day ${d.day} estimate for the group`), h('strong', null, money(d.daily_estimated_cost)), chart, labels),
         alts));
+  }
+
+  // ---------- day map: Leaflet + OpenStreetMap tiles, with a drawn sketch if the map library can't load ----------
+  let lmap = null; let lmapLayer = null;
+  function chosenStayPoint() {
+    const ref = refOf('stay'); if (!ref) return null;
+    const [kind, i] = ref.split(':');
+    const s = kind === 'live' ? S.state?.live_prices?.hotels?.options?.[i] : S.transport?.stay_options?.[i];
+    return s && num(s.latitude) !== null && num(s.longitude) !== null ? { lat: +s.latitude, lon: +s.longitude, name: s.name, stay: true } : null;
+  }
+  function renderMap(d) {
+    const wrap = $('mapWrap'); const box = $('dayMap'); const note = $('mapNote');
+    const pts = (d.activities || []).map((a, i) => ({ lat: num(a.latitude), lon: num(a.longitude), name: a.name, time: a.start_time, n: i + 1 }))
+      .filter((p) => p.lat !== null && p.lon !== null);
+    if (!pts.length) { wrap.classList.add('hidden'); return; }
+    wrap.classList.remove('hidden');
+    const stay = chosenStayPoint();
+    const near = stay && pts.some((p) => Math.abs(p.lat - stay.lat) < 0.5 && Math.abs(p.lon - stay.lon) < 0.5) ? stay : null;
+    if (window.L && typeof window.L.map === 'function') {
+      box.querySelector('svg')?.remove();
+      if (!lmap) {
+        lmap = window.L.map(box, { scrollWheelZoom: false });
+        window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        }).addTo(lmap);
+        lmapLayer = window.L.layerGroup().addTo(lmap);
+      }
+      lmapLayer.clearLayers();
+      const icon = (label, cls = '') => window.L.divIcon({ className: 'pin-icon', html: `<span class="pin ${cls}">${label}</span>`, iconSize: [30, 30], iconAnchor: [15, 15] });
+      if (pts.length > 1) window.L.polyline(pts.map((p) => [p.lat, p.lon]), { color: '#2A2A2C', weight: 3, dashArray: '6 8' }).addTo(lmapLayer);
+      for (const p of pts) {
+        window.L.marker([p.lat, p.lon], { icon: icon(String(p.n)), title: p.name, alt: `${p.n}. ${p.name}` })
+          .bindPopup(h('div', null, h('b', null, `${p.n}. ${p.name}`), p.time ? `Starts ${p.time}` : '')).addTo(lmapLayer);
+      }
+      if (near) window.L.marker([near.lat, near.lon], { icon: icon('S', 'stay'), title: near.name }).bindPopup(h('div', null, h('b', null, 'Your stay'), near.name)).addTo(lmapLayer);
+      const all = [...pts, ...(near ? [near] : [])].map((p) => [p.lat, p.lon]);
+      setTimeout(() => { lmap.invalidateSize(); lmap.fitBounds(all, { padding: [40, 40], maxZoom: 15 }); }, 0);
+      note.textContent = `Numbers follow the day's order${near ? '; S is your stay' : ''}. Tap a pin for details.`;
+    } else {
+      drawSketch(box, pts, near);
+      note.textContent = "The map couldn't load, so this is a simple sketch of where the stops are.";
+    }
+  }
+  function drawSketch(box, pts, stay) {  // fallback: plot stops by their coordinates, no tiles needed
+    const NS = 'http://www.w3.org/2000/svg';
+    const W = box.clientWidth || 600; const H = box.clientHeight || 290; const pad = 46;
+    const all = [...pts, ...(stay ? [stay] : [])];
+    const lats = all.map((p) => p.lat); const lons = all.map((p) => p.lon);
+    const [minLat, maxLat, minLon, maxLon] = [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)];
+    const sx = (W - 2 * pad) / Math.max(maxLon - minLon, 0.002); const sy = (H - 2 * pad) / Math.max(maxLat - minLat, 0.002);
+    const k = Math.min(sx, sy);
+    const cx = (W - (maxLon - minLon) * k) / 2; const cy = (H - (maxLat - minLat) * k) / 2;
+    const xy = (p) => [cx + (p.lon - minLon) * k, H - (cy + (p.lat - minLat) * k)];
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('aria-hidden', 'true');
+    const el = (tag, attrs, text) => { const n = document.createElementNS(NS, tag); for (const [a, v] of Object.entries(attrs)) n.setAttribute(a, v); if (text !== undefined) n.textContent = text; svg.append(n); return n; };
+    if (pts.length > 1) el('polyline', { points: pts.map((p) => xy(p).join(',')).join(' '), fill: 'none', stroke: '#F3F1EA', 'stroke-width': 3, 'stroke-dasharray': '6 8' });
+    const marks = [...pts.map((p) => ({ ...p, label: String(p.n) })), ...(stay ? [{ ...stay, label: 'S' }] : [])];
+    for (const p of marks) {
+      const [x, y] = xy(p);
+      el('circle', { cx: x, cy: y, r: 15, fill: p.stay ? '#F2876A' : '#F5C84B', stroke: '#2A2A2C', 'stroke-width': 3 });
+      el('text', { x, y: y + 5, 'text-anchor': 'middle', 'font-family': 'Big Shoulders Display, sans-serif', 'font-weight': 800, 'font-size': 15, fill: '#2A2A2C' }, p.label);
+      const right = x < W * 0.6;
+      el('text', { x: right ? x + 22 : x - 22, y: y + 5, 'text-anchor': right ? 'start' : 'end', 'font-size': 12, fill: '#F3F1EA' }, p.stay ? 'Your stay' : (p.name.length > 26 ? `${p.name.slice(0, 25)}…` : p.name));
+    }
+    box.querySelector('svg')?.remove();
+    box.append(svg);
   }
 
   // ---------- budget ledger ----------
@@ -529,6 +644,8 @@
   async function newTrip(text) {
     $('results').classList.add('hidden');
     $('tweakChips').classList.add('hidden');
+    $('shareButton').classList.add('hidden');
+    undoStack.length = 0; updateUndo();
     for (const a of ['intake', ...ORDER]) setAgent(a, 'idle');
     try {
       setAgent('intake', 'working');
@@ -552,11 +669,13 @@
     await runAgents(ORDER);
     addMessage('agent', 'Your plan is ready below. Try a change, like the ideas under this message, or edit the trip brief.');
     $('tweakChips').classList.remove('hidden');
+    $('shareButton').classList.remove('hidden');
     $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   // ---------- follow-up changes ----------
-  async function applyRevision(res) {
+  async function applyRevision(res, label) {
+    snapshot(label);
     S.state = res.trip_state;
     if (S.state.sightseeing && S.state.sightseeing.status === 'ok') S.sight = S.state.sightseeing;
     addMessage('agent', res.reply);
@@ -577,7 +696,7 @@
       if (S.state) {
         try {
           const res = await postJSON('/api/revise', { trip_state: S.state, message: text });
-          if (res.understood) { await applyRevision(res); return; }
+          if (res.understood) { await applyRevision(res, text); return; }
           if (res.new_trip) { await newTrip(text); return; }
           if (res.reply) { addMessage('agent', res.reply); return; }
         } catch (error) {
@@ -601,6 +720,7 @@
     if (f.pace !== (c.pace || 'balanced')) { changes.push(`${f.pace} pace`); ['sightseeing', 'budget'].forEach((a) => agents.add(a)); }
     if (num(f.budget) !== num(c.budget_total)) { changes.push(num(f.budget) ? `budget ${money(f.budget)}` : 'no budget'); agents.add('budget'); }
     if (!changes.length) { syncForm(false); return; }
+    snapshot(`change to ${changes.join(', ')}`);
     c.duration_days = f.days; c.group_size = f.people; c.pace = f.pace;
     c.budget_total = num(f.budget); if (c.budget_total !== null) c.budget_currency = c.budget_currency || 'INR';
     c.start_date = f.start || null; c.end_date = f.start ? addDays(f.start, f.days - 1) : null;
@@ -616,11 +736,61 @@
     });
   }
 
+  // ---------- share: the whole plan is compressed into the link (no server storage, never expires) ----------
+  const toB64 = (bytes) => { let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(bin).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, ''); };
+  const fromB64 = (text) => { const bin = atob(text.replaceAll('-', '+').replaceAll('_', '/')); return Uint8Array.from(bin, (ch) => ch.charCodeAt(0)); };
+  async function encodePlan() {
+    const state = structuredClone(S.state);
+    state.agent_logs = (state.agent_logs || []).slice(-12);
+    const payload = { v: 1, state, transport: S.transport, budget: S.budget ? { ledger: S.budget.ledger, adjustments: S.budget.adjustments, logs: S.budget.logs } : null };
+    let bytes = new TextEncoder().encode(JSON.stringify(payload)); let tag = 'j';
+    if ('CompressionStream' in window) {
+      bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); tag = 'z';
+    }
+    return tag + toB64(bytes);
+  }
+  async function decodePlan(code) {
+    let bytes = fromB64(code.slice(1));
+    if (code[0] === 'z') bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    const data = JSON.parse(new TextDecoder().decode(bytes));
+    if (data.v !== 1 || !data.state?.constraints) throw new Error('unknown format');
+    return data;
+  }
+  async function sharePlan() {
+    if (!S.state) return;
+    const link = `${location.origin}${location.pathname}#trip=${await encodePlan()}`;
+    if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+      try { await navigator.share({ title: `TravelMate: ${S.state.constraints?.destination || 'trip'} plan`, url: link }); return; } catch { /* fall back to the dialog */ }
+    }
+    $('shareLink').value = link;
+    $('shareDialog').showModal();
+    $('shareLink').select();
+  }
+  async function copyShareLink() {
+    try { await navigator.clipboard.writeText($('shareLink').value); toast('Link copied. Paste it anywhere to share the plan.'); $('shareDialog').close(); }
+    catch { $('shareLink').select(); toast('Press Cmd+C (or Ctrl+C) to copy the selected link.'); }
+  }
+  async function openSharedPlan() {
+    if (!location.hash.startsWith('#trip=')) return;
+    try {
+      const data = await decodePlan(location.hash.slice(6));
+      S.state = data.state; S.transport = data.transport; S.sight = data.state.sightseeing || null;
+      S.budget = data.budget ? { ...data.budget, selection: data.state.selection } : null;
+      $('results').classList.remove('hidden');
+      renderAll();
+      $('tweakChips').classList.remove('hidden');
+      $('shareButton').classList.remove('hidden');
+      addMessage('agent', `You're looking at a shared plan for ${S.state.constraints.destination}. Change anything you like and the crew will re-plan.`);
+    } catch {
+      toast("This share link is incomplete or broken. Ask for the link again.");
+    }
+  }
+
   // ---------- wiring ----------
   $('composer').addEventListener('submit', onSend);
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend(); } });
   document.querySelectorAll('[data-prompt]').forEach((b) => b.addEventListener('click', () => { S.state = null; input.value = b.dataset.prompt; input.focus(); }));
-  document.querySelectorAll('[data-tweak]').forEach((b) => b.addEventListener('click', () => { input.value = b.dataset.tweak; onSend(); }));
+  document.querySelectorAll('button[data-tweak]').forEach((b) => b.addEventListener('click', () => { input.value = b.dataset.tweak; onSend(); }));
   document.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => {
     const key = b.dataset.step === 'days' ? 'days' : 'people';
     S.form[key] = Math.min(30, Math.max(1, S.form[key] + Number(b.dataset.delta)));
@@ -632,5 +802,9 @@
   $('tripForm').addEventListener('submit', (e) => { e.preventDefault(); replan(); });
   $('replanButton').addEventListener('click', replan);
   $('liveButton').addEventListener('click', checkLive);
+  $('undoButton').addEventListener('click', undo);
+  $('shareButton').addEventListener('click', sharePlan);
+  $('copyLink').addEventListener('click', copyShareLink);
   loadStatus();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', openSharedPlan); else openSharedPlan();
 }

@@ -1043,3 +1043,107 @@ if __name__ == "__main__":
     sample = {"origin": "Bangalore", "destination": "Goa", "days": 3, "travelers": 4, "budget": 20000,
               "interests": ["beaches", "adventure"], "pace": "moderate", "transport": {}, "stay": {}}
     print(json.dumps(sightseeing_agent(sample), indent=2, ensure_ascii=False))
+
+
+# =============================================================================
+# 12. SWAP AN IDEA INTO A DAY (used by POST /api/swap)
+# =============================================================================
+def _strip_note(label: str) -> str:
+    """'Parasailing at Calangute (higher cost, ~Rs.1,200/person)' -> 'Parasailing at Calangute'."""
+    return re.sub(r"\s*\(.*\)\s*$", "", str(label or "")).strip()
+
+
+def _activity_to_attraction(act: dict, travelers: int) -> Attraction:
+    """Rebuild an Attraction from a planned activity when the original record is not available."""
+    hours = str(act.get("opening_hours") or "")
+    open_t, close_t = (hours.split("-") + [None, None])[:2] if hours else (None, None)
+    category = act.get("category") if act.get("category") in CATEGORIES else "nature"
+    return Attraction(
+        name=act.get("name") or "Stop", category=category, area=act.get("area") or "Central",
+        description=act.get("description") or "", latitude=act.get("latitude"), longitude=act.get("longitude"),
+        duration_hours=max(0.5, min(10, float(act.get("estimated_duration_hours") or 1.5))),
+        entry_cost_per_person=float(act.get("estimated_entry_cost") or 0) / max(1, travelers),
+        open_time=open_t or None, close_time=close_t or None)
+
+
+def _place_pool(destination: str, interests: List[str], center) -> Tuple[List[Attraction], Optional[Tuple[float, float]], dict]:
+    """The same places the planner chose from: curated data, then cached OpenStreetMap places, then general ideas."""
+    local = load_destination(destination)
+    if local:
+        pool = []
+        for raw in local["attractions"]:
+            try:
+                pool.append(Attraction.model_validate(raw))
+            except ValidationError:
+                pass
+        return pool, tuple(local["center"]), local.get("local_transport", DEFAULT_TRANSPORT)
+    if center:
+        try:
+            osm = openstreetmap_attractions(destination, center, interests)
+        except Exception:
+            osm = []
+        if osm:
+            return osm, center, DEFAULT_TRANSPORT
+    return generic_attractions(destination, interests), center, DEFAULT_TRANSPORT
+
+
+def swap_into_day(trip_state: dict, sightseeing: dict, day_no: int, idea: str,
+                  city_center: Optional[Tuple[float, float]] = None) -> dict:
+    """Put one 'swap idea' into a day. If the day is full, the day's last stop makes room.
+
+    Returns {"ok": bool, "message": str, "sightseeing": updated result}. The day is re-ordered, re-timed
+    (opening hours, lunch, pace limits) and re-costed exactly like the planner does it.
+    """
+    state, errors, _ = validate_trip_state(trip_state)
+    if state is None:
+        return {"ok": False, "message": "; ".join(errors), "sightseeing": sightseeing}
+    result = copy.deepcopy(sightseeing or {})
+    days = result.get("daily_itinerary") or []
+    if not 1 <= day_no <= len(days):
+        return {"ok": False, "message": f"There is no day {day_no} in this plan.", "sightseeing": sightseeing}
+    notes: List[str] = []
+    pace = normalise_pace(state.pace, notes)
+    interests = normalise_interests(state.interests, notes)
+    pool, center, transport = _place_pool(state.destination, interests, city_center)
+    by_name = {a.name.casefold(): a for a in pool}
+    wanted = _strip_note(idea)
+    cand = by_name.get(wanted.casefold())
+    if cand is None:
+        return {"ok": False, "message": f"Couldn't find the details for {wanted}.", "sightseeing": sightseeing}
+    planned = {a.get("name", "").casefold() for d in days for a in d.get("activities") or []}
+    if cand.name.casefold() in planned:
+        return {"ok": False, "message": f"{cand.name} is already in your plan.", "sightseeing": sightseeing}
+
+    day = days[day_no - 1]
+    current = [by_name.get(str(a.get("name", "")).casefold()) or _activity_to_attraction(a, state.travelers)
+               for a in day.get("activities") or []]
+    day_date = state.start_date + timedelta(days=day_no - 1) if state.start_date else None
+    if not available_on(cand, day_date)[0]:
+        return {"ok": False, "message": available_on(cand, day_date)[1] + ".", "sightseeing": sightseeing}
+    base = center or _centroid(current + [cand])
+    removed: List[Attraction] = []
+    if len(current) >= PACE_SETTINGS[pace]["max_activities"]:
+        removed.append(current.pop())
+    scheduled, dropped, lunch = schedule_day(order_day(current + [cand], base), pace, day_date)
+    while any(a is cand for a, _ in dropped) and current:
+        removed.append(current.pop())  # make more room, last stop first
+        scheduled, dropped, lunch = schedule_day(order_day(current + [cand], base), pace, day_date)
+    if any(a is cand for a, _ in dropped):
+        reason = next(r for a, r in dropped if a is cand)
+        return {"ok": False, "message": f"{cand.name} doesn't fit into day {day_no}: {reason}.", "sightseeing": sightseeing}
+    removed += [a for a, _ in dropped]
+
+    alternatives = [a for a in (day.get("alternatives") or []) if _strip_note(a).casefold() != cand.name.casefold()]
+    alternatives = [f"{a.name} (swapped out)" for a in removed] + alternatives
+    new_day = build_day_plan(day_no, day_date, scheduled, lunch, list(dict.fromkeys(alternatives)), state, transport, base)
+    days[day_no - 1] = new_day.model_dump(mode="json")
+    entry = sum(x.get("estimated_entry_cost") or 0 for d in days for x in d.get("activities") or [])
+    total = round(sum(d.get("daily_estimated_cost") or 0 for d in days), 2)
+    result["total_estimated_cost"] = total
+    breakdown = dict(result.get("cost_breakdown") or {})
+    breakdown.update({"entry_fees": round(entry, 2), "local_transport": round(total - entry, 2),
+                      "per_person": round(total / max(1, state.travelers), 2)})
+    result["cost_breakdown"] = breakdown
+    result["daily_itinerary"] = days
+    swapped = f", replacing {', '.join(a.name for a in removed)}" if removed else ""
+    return {"ok": True, "message": f"Added {cand.name} to day {day_no}{swapped}.", "sightseeing": result}

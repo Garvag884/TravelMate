@@ -282,3 +282,36 @@ footer { max-width: 1240px; margin: 34px auto 0; padding: 18px max(4vw, 16px) 30
 .stay .links { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .alts .alt-chip { background: #4A4A4E; border-radius: 99px; padding: 5px 11px; font-size: 13px; color: var(--text-on-dark); text-decoration: none; }
 .alts .alt-chip:hover { background: #5A5A60; }
+
+/* ---------- share, undo ---------- */
+.top-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.share-btn { min-height: 40px; border: 2.5px solid var(--coal); border-radius: 99px; background: var(--mustard); color: var(--ink); font-weight: 700; padding: 0 16px; box-shadow: 0 3px 0 var(--coal); }
+.share-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--coal); }
+.chip.undo { background: var(--text-on-dark); color: var(--ink); }
+.chip.undo::before { content: "↶ "; font-weight: 800; }
+.share-dialog { border: 3px solid var(--coal); border-radius: var(--r-lg); padding: 22px; max-width: min(520px, calc(100vw - 32px)); box-shadow: 0 6px 0 var(--coal); background: var(--paper); color: var(--ink); }
+.share-dialog::backdrop { background: rgba(42, 42, 44, .45); }
+.share-dialog h2 { font-size: 34px; }
+.share-dialog p { margin: 8px 0 12px; }
+.share-dialog input { width: 100%; font: 14px/1.4 var(--body); padding: 10px 12px; border: 2px solid var(--coal); border-radius: 12px; background: #fff; }
+.dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+.dialog-actions button { min-height: 42px; border-radius: 99px; border: 2.5px solid var(--coal); padding: 0 16px; font-weight: 700; background: #fff; }
+.dialog-actions button:first-child { background: var(--coal); color: #fff; }
+
+/* ---------- day map ---------- */
+.map-wrap { margin-top: 12px; }
+.daymap { position: relative; height: 290px; border-radius: var(--r-lg); overflow: hidden; border: 2.5px solid #46464A; background: #3A3A3D; }
+.daymap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map-note { margin: 6px 0 0; font-size: 12px; color: var(--muted-dark); }
+.map-note:empty { display: none; }
+.pin { width: 30px; height: 30px; border-radius: 50%; background: var(--mustard); color: var(--ink); border: 3px solid var(--coal); display: grid; place-items: center; font: 800 15px/1 var(--display); box-shadow: 0 2px 0 var(--coal); }
+.pin.stay { background: var(--coral); font-size: 13px; }
+.leaflet-container { font: 14px/1.4 var(--body); }
+.leaflet-div-icon.pin-icon { background: transparent; border: 0; }
+.leaflet-popup-content b { display: block; }
+
+/* ---------- swap ideas as buttons ---------- */
+.alts button.alt-chip { border: 0; cursor: pointer; text-align: left; }
+.alts button.alt-chip::before { content: "+ "; font-weight: 800; color: var(--mustard); }
+.alts .alt-hint { margin: 6px 0 0; font-size: 12px; color: var(--muted-dark); font-weight: 400; }
+@media (max-width: 600px) { .daymap { height: 230px; } .share-btn { min-height: 38px; padding: 0 12px; } }

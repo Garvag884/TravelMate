@@ -102,3 +102,16 @@ If it still cannot fit, it says so instead of hiding it. If route or stay prices
 A message about a different destination starts a new trip. Editing the trip brief works the same way.
 
 Tests: `python3 -m pytest -q` (90 tests, no network).
+
+## Maps, swaps, undo and sharing
+
+- **Day map:** each day's stops appear as numbered pins on an OpenStreetMap map (Leaflet 1.9.4 from unpkg),
+  joined in visiting order, with your chosen stay as "S". If the map library can't load, a simple drawn
+  sketch of the stops is shown instead. Every stop, stay and day also has a Google Maps link (no key needed).
+- **Swap ideas:** tap an idea under "Swap ideas nearby" to put it into that day (`POST /api/swap`). If the day is
+  full for your pace, the last stop makes room and is offered back as an idea. The day is re-timed with
+  opening hours and lunch, then only the Budget agent re-runs.
+- **Undo:** every change (tweak, trip-brief edit, picked route or stay, swap, live prices) can be undone in one
+  tap. Undo restores the earlier plan instantly; no agent has to re-run.
+- **Share this plan:** the whole plan is compressed into the link itself (`#trip=...`), so there is no database,
+  nothing to expire, and Render restarts don't break it. Anyone opening the link can keep editing their copy.

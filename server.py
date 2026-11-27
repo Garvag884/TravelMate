@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
 
 from intake_agent import parse_trip_request
-from agents.sightseeing import NoAIProvider, sightseeing_agent
+from agents.sightseeing import NoAIProvider, sightseeing_agent, swap_into_day
 from agents.transport_stay.agent import transport_stay_agent
 from agents.live_prices import BUDGET as LIVE_BUDGET, live_prices
 from agents.budget import budget_agent
@@ -255,6 +255,36 @@ class ReviseRequest(BaseModel):
 def revise(body: ReviseRequest):
     """Follow-up tweaks ("Cut 3,000", "Make day 2 slower") that say which agents must re-run."""
     return revise_plan(body.trip_state, body.message)
+
+
+class SwapRequest(BaseModel):
+    trip_state: dict
+    day: int = Field(ge=1, le=60)
+    idea: str = Field(min_length=1, max_length=200)
+
+
+@app.post("/api/swap")
+def swap(body: SwapRequest):
+    """Put a 'swap idea' into a day (Sightseeing re-times that day); the page then re-runs Budget only."""
+    state = dict(body.trip_state)
+    c = state.get("constraints") or {}
+    sight = state.get("sightseeing") or {}
+    if not sight.get("daily_itinerary"):
+        raise HTTPException(status_code=422, detail="Plan the days first, then swap ideas in.")
+    pace = {"relaxed": "relaxed", "balanced": "moderate", "packed": "fast"}.get(c.get("pace"), "moderate")
+    trip = {"origin": c.get("origin"), "destination": c.get("destination"), "days": c.get("duration_days") or len(sight["daily_itinerary"]),
+            "travelers": c.get("group_size", 1), "interests": c.get("interests", []), "pace": pace, "start_date": c.get("start_date")}
+    loc = state.get("destination_location") or {}
+    try:
+        center = (float(loc["latitude"]), float(loc["longitude"])) if loc.get("latitude") is not None else None
+    except (TypeError, ValueError, KeyError):
+        center = None
+    out = swap_into_day(trip, sight, body.day, body.idea, city_center=center)
+    if not out["ok"]:
+        raise HTTPException(status_code=422, detail=out["message"])
+    state["sightseeing"] = out["sightseeing"]
+    _log(state, "sightseeing_route", "complete", out["message"])
+    return {"agent": "sightseeing_route", "message": out["message"], "trip_state": state}
 
 
 @app.post("/api/plan")

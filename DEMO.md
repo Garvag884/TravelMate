@@ -20,7 +20,13 @@ keeps everything inside your budget. It runs on free tools only."
 2. Click **Add a day**. This time Transport & Stay, Sightseeing and Budget all re-run, because nights and days changed.
 3. Tap the most expensive hotel. "Kept your stay as chosen": the rebalancer never overrides you.
 
-## 1:35 to 2:00: live prices and honesty
+## 1:35 to 1:50: map, swap, undo, share (pick one or two if short on time)
+1. Point at the **day map**: numbered pins in visiting order, "S" is the stay.
+2. Tap a **swap idea**: it joins the day, the day is re-timed, and only the Budget agent re-runs.
+3. Tap **Undo** to restore it instantly.
+4. Tap **Share this plan** and open the link on a phone: the same plan, still editable.
+
+## 1:50 to 2:00: live prices and honesty
 1. In the trip brief pick a **start date**, then press **Check live prices**: real Google Flights and Google Hotels
    prices appear with a green "Live" mark and the time they were fetched (free SerpApi plan, cached).
 2. Close with: "Every number is labelled live or estimated, the free quota is protected, and with no internet
