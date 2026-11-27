@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#10211f" />
+  <title>TravelMate — Plan with a team</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="/"><span class="brand-mark">T<span>✳</span></span><span>travelmate<small>YOUR AI TRAVEL CREW</small></span></a>
+    <div class="nav-label">WORKSPACE</div><a class="nav-link active" href="#intake"><span>⌕</span> Plan a trip <small>01</small></a><a class="nav-link muted" href="#crew"><span>◈</span> Agent crew <i>SOON</i></a>
+    <div class="sidebar-bottom"><div class="status-card"><i></i><div><b>First agent online</b><small>Intake & Parser</small></div></div><div class="sidebar-caption">Start with your idea. Your travel crew will take it from there.</div></div>
+  </aside>
+  <main>
+    <header class="topbar"><div class="breadcrumb">TRAVELMATE <span>/</span> <b>TRIP INTAKE</b></div><div class="api-status" id="apiStatus"><i></i><span>CHECKING AI CONNECTION</span></div></header>
+    <section class="hero"><div class="eyebrow"><span class="spark">✳</span> YOUR TRIP STARTS WITH A CONVERSATION</div><h1>Where to next,<br /><span>traveler?</span></h1><p>Tell us the trip you have in mind. Your Intake Agent will organize the details and get the next travel specialists ready.</p></section>
+    <div class="layout" id="intake">
+      <section class="compose panel"><div class="panel-top"><div><div class="overline">01 / INTAKE & PARSER</div><h2>Describe your trip</h2></div><div class="agent-avatar">✳</div></div>
+        <p class="panel-desc">A little or a lot, in your own words. The agent will separate trip details from the things still to decide.</p>
+        <label class="prompt-label" for="request">YOUR TRIP IDEA</label>
+        <textarea id="request" rows="7" placeholder="Plan a relaxed 4-day trip to Jaipur for two people, leaving from Delhi. We can spend up to ₹35,000 total and love food, history, and local markets…"></textarea>
+        <div class="examples"><span>TRY:</span><button data-prompt="Plan a relaxed 4-day trip to Jaipur for two people, leaving from Delhi. Our total budget is ₹35,000. We love food, history, and local markets.">Jaipur weekend</button><button data-prompt="I want a 6 day nature and food trip to Kerala for 3 people. Starting from Mumbai. Budget around ₹75,000, travel sometime in February.">Kerala getaway</button></div>
+        <div class="compose-footer"><span>⌘ + ↵ <small>to parse</small></span><button id="parseButton">Understand my trip <b>↗</b></button></div>
+        <p class="privacy">◇ Your request is sent to the AI provider configured for this app. Avoid sharing private personal information.</p>
+      </section>
+      <aside class="right-column"><section class="crew panel" id="crew"><div class="overline">THE TRAVEL CREW</div><h2>One step at a time.</h2><p class="crew-intro">Specialists join your trip as the plan takes shape.</p><div class="crew-member active-member"><div class="crew-icon mint">⌕</div><div><b>Intake & Parser</b><small>Understands your brief</small></div><span class="live-tag">LIVE</span></div><div class="crew-member"><div class="crew-icon lilac">↗</div><div><b>Transport & Stay</b><small>Compares ways to go</small></div><span class="soon-tag">NEXT</span></div><div class="crew-member"><div class="crew-icon peach">⌖</div><div><b>Sightseeing & Route</b><small>Shapes each day</small></div><span class="soon-tag">NEXT</span></div><div class="crew-member"><div class="crew-icon blue">◷</div><div><b>Budget & Rebalancer</b><small>Keeps costs in view</small></div><span class="soon-tag">NEXT</span></div></section>
+      <section class="result panel hidden" id="result" aria-live="polite"><div class="result-head"><div><div class="overline">INTAKE AGENT · STRUCTURED HANDOFF</div><h2>Here’s what I understood</h2></div><span class="ready-pill" id="readyPill">DRAFT</span></div><div id="tripSummary" class="trip-summary"></div><div class="detail-grid" id="detailGrid"></div><div class="list-block"><b>Questions for you</b><ul id="questionsList"></ul></div><div class="list-block"><b>Still need to know</b><ul id="missingList"></ul></div><div class="list-block assumptions-block"><b>Defaults & assumptions</b><ul id="assumptionList"></ul></div><details class="json-details"><summary>Shared TripState handoff</summary><pre id="stateJson"></pre></details></section></aside>
+    </div>
+    <footer><span>TRAVELMATE · AGENTVERSE HACKATHON BUILD</span><span>Plan thoughtfully. Travel freely.</span></footer>
+  </main>
+  <div id="toast" class="toast" role="status"></div><script src="/static/app.js"></script>
+</body></html>
