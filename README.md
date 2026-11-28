@@ -203,3 +203,11 @@ render.yaml                Render deployment
 
 Map data © OpenStreetMap contributors (ODbL). Forecasts by Open-Meteo. Live prices via SerpApi.
 Interface inspired by a Tubik Studio travel app concept on Dribbble.
+
+## Team Akashvaani
+
+shivam sachin patil-2392608013
+Garv Agarwala-2392608055
+Bhavya Bansal-2392608052
+kartikey kumawat-2392608034
+sishant saini-2392608019
