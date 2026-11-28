@@ -1,151 +1,205 @@
-# TravelMate — Multi-Agent Travel Planner
+# TravelMate
 
-TravelMate is a free-first travel planner with three connected specialists: **Intake & Parser**, **Transport & Stay**, and **Sightseeing & Route**. All three work without an AI API key or paid service. Intake uses local rules; the other stages use curated local data and public OpenStreetMap services. If a public map service is unavailable, the app keeps the trip intake and uses clearly labelled fallback suggestions.
+**Five AI agents plan your trip together, and keep it inside your budget.**
+
+Type one sentence, like *"3 day beach trip to Goa for 4 friends from Mumbai, budget ₹24,000"*. A crew of five agents
+compares ways to get there and places to stay, plans every day around opening hours, moves outdoor stops off rainy
+days, and rebalances the plan until it fits your budget. You can watch each handoff in the chat.
+
+Live demo: **https://travelmate-at4i.onrender.com** (free hosting sleeps when idle, so the first load can take ~30 s)
+
+Built for the AgentVerse multi-agent hackathon, November 2026.
+
+![TravelMate home screen: chat on the left, the travel crew on the right](docs/home.jpg)
+
+## What it does
+
+- **Plain-language requests.** "Shimla 3 days from Chandigarh, family of 4", "Mumbai to Goa 3 days", "visit Hampi
+  for 2 days" and lowercase or old names (Bombay, Vizag, Trivandrum) all work.
+- **Getting there and where to stay.** Bus, train, car and flight compared on real road distance. Stays come from
+  OpenStreetMap around the town centre. Optional live Google Flights and Hotels prices.
+- **Day-by-day plans.** Stops grouped by area, timed to opening hours and weekly closures, with a lunch break,
+  pace (relaxed, balanced, packed), entry fees and local travel costs.
+- **Rain-aware.** With a start date, the Weather agent checks the forecast and moves outdoor stops to drier days.
+- **Fits the budget.** The Budget agent audits the total and swaps choices (hostel instead of guest house, bus
+  instead of train, budget meals) until it fits. Every saving is explained. Anything you tap yourself is locked.
+- **Follow-up changes.** "Cut ₹3,000", "make day 2 slower", "add a day", "cheaper hotel". Only the agents a change
+  affects run again.
+- **Made to use.** Day maps with numbered stops, Google Maps directions, one-tap swap ideas, undo for every change,
+  and share links that carry the whole plan (no account, no database).
+- **Honest numbers.** Every price is marked live or estimated, and every fallback is labelled.
+
+## The crew
+
+| # | Agent | What it does | Endpoint | Writes to the shared trip |
+|---|---|---|---|---|
+| 1 | Intake & Parser | Reads the request: places, dates, days, people, budget, interests, pace | `POST /api/intake` | `constraints`, `missing_info`, `assumptions` |
+| 2 | Transport & Stay | Compares ways to travel; finds stays near the town centre | `POST /api/transport-stay` | `transport`, `stay`, `destination_location` |
+| 3 | Sightseeing & Route | Picks places by interest and budget, groups them by area, times each day | `POST /api/sightseeing` | `sightseeing` |
+| 4 | Weather | Gets the forecast; swaps or moves outdoor stops off rainy days | `POST /api/weather` | `weather`, a forecast on each day |
+| 5 | Budget & Rebalancer | Builds the ledger, then swaps choices until the plan fits | `POST /api/budget` | `budget_ledger`, `budget_adjustments`, `selection` |
+| – | Coordinator | Runs all five in order in one call | `POST /api/plan` | everything above |
+| – | Follow-up tweaks | Applies a change and says which agents must re-run | `POST /api/revise` | edited trip + `rerun` list |
+
+Other endpoints: `POST /api/live-prices` (Google Flights and Hotels via SerpApi), `POST /api/swap` (add an idea to a
+day), `GET /api/status` (health and live-price quota).
+
+### How they work together
+
+```
+request ──► Intake ──► Transport & Stay ──► Sightseeing & Route ──► Weather ──► Budget & Rebalancer ──► plan
+                 \___________________ shared TripState (+ agent_logs) ___________________/
+```
+
+Every agent reads the trip so far, adds its part and appends a plain-language line to `agent_logs`. The page shows
+those lines in the chat as each agent finishes:
+
+<img src="docs/agents-chat.jpg" alt="Chat showing each agent's log line" width="520">
+
+When you change something, the coordinator re-runs only what's affected:
+
+| You change | Agents that re-run |
+|---|---|
+| Budget ("Cut ₹3,000") | Budget |
+| Pace of one day ("Make day 2 slower") | Budget |
+| Start date or pace | Sightseeing, Weather, Budget |
+| Days or travellers ("Add a day") | Transport, Sightseeing, Weather, Budget |
+| A route or stay you tap | Budget (your pick is locked) |
+
+## Agents in detail
+
+**Budget & Rebalancer** (`agents/budget.py`). Ledger lines are transport, stay, sightseeing (entry fees and local
+travel) and food (₹600, ₹1,000 or ₹1,600 per person per day). It starts from comfortable defaults. If the plan is
+over budget, it takes the next-cheaper stay, transport or meals one step at a time, then trims extra stops. It
+always keeps each day's top pick. If you raise the budget later, it moves back up to comfort. It reports
+"incomplete" rather than "fits" when a price is missing.
+
+<img src="docs/budget.jpg" alt="Budget card with ledger and the rebalancer's changes" width="360">
+
+**Weather** (`agents/weather.py`). Free [Open-Meteo](https://open-meteo.com) daily forecast, up to 16 days ahead. A
+day counts as wet at a 60% or higher chance of rain, 5 mm of rain, or a storm. It first swaps whole days with a
+drier one (each day stays in one area). Then it swaps single outdoor stops (beaches, forts, viewpoints, treks) for
+indoor ones (museums, temples, palaces, markets), or moves them to a dry day with room, only within 30 km. Anything
+left gets an umbrella warning. Without a date, too far ahead, or with the service down, it says so and leaves the
+plan unchanged.
+
+<img src="docs/days-weather.jpg" alt="Day plan with forecast badges and a rain note" width="620">
+
+**Sightseeing & Route** (`agents/sightseeing.py`). Where places come from, in order:
+
+1. **Curated data**: 49 destinations, 476 places (`data/attractions.json`) with map points, area, entry fee for
+   Indian visitors, best time of day, and hours and weekly closures where well known.
+2. **OpenStreetMap** for anywhere else: well-known places first (those with a Wikipedia or Wikidata link), skipping
+   hotels, offices and unknown restaurants. Interests rank places rather than filter everything else out.
+3. **AI suggestions**, if AI is configured, each checked on the map (anything more than 60 km away is dropped).
+4. **General ideas**, clearly labelled, as a last resort.
+
+Scheduling tries every order of a day's stops when one would miss closing time. Sunrise trips (Tiger Hill, the
+Varanasi boat ride) can start early, and a stop you asked for beats one you didn't.
+
+**Transport & Stay** (`agents/transport_stay/`). Places are located from a built-in list of 129 Indian cities
+(`data/cities.json`) before Nominatim. That is instant, works when the free map services are busy, and keeps
+"Kochi" in Kerala. Road distance comes from OSRM, or straight line + 30% (labelled) if OSRM is down. Stays are
+searched around the curated town centre, widening from 3.5 to 9 to 20 km.
+
+**Intake** (`intake_agent.py`). Rule-based by default, so no key is needed. Optional AI parsing uses any
+OpenAI-compatible provider (for example Groq).
+
+## Coverage
+
+Curated destinations: Goa, Jaipur, Delhi, Mumbai, Manali, Udaipur, Agra, Varanasi, Rishikesh, Haridwar, Shimla,
+Amritsar, Jodhpur, Jaisalmer, Pushkar, Mount Abu, Leh, Srinagar, Dharamshala, Nainital, Mussoorie, Kolkata,
+Darjeeling, Gangtok, Shillong, Puri, Bhubaneswar, Bengaluru, Mysuru, Coorg, Hampi, Hyderabad, Chennai, Puducherry,
+Kochi, Munnar, Alleppey, Ooty, Kodaikanal, Madurai, Pune, Lonavala, Mahabaleshwar, Gokarna, Ahmedabad, Port Blair
+(Andaman), Lucknow, Chandigarh and Khajuraho.
+
+## Free stack
+
+| Piece | Used for | Cost |
+|---|---|---|
+| Python, FastAPI, Pydantic | Agents, coordinator, API | Free |
+| OpenStreetMap: Nominatim, OSRM, Overpass | Places, road routes, stays | Free, no key |
+| Open-Meteo | Forecasts | Free for non-commercial use, no key |
+| SerpApi free plan (optional) | Live Google Flights and Hotels prices | 250 searches/month; capped and cached |
+| Groq or any OpenAI-compatible API (optional) | AI intake and place suggestions | Free tier |
+| Leaflet + OpenStreetMap tiles | Day maps (falls back to a drawn sketch) | Free |
+| Render | Hosting, auto-deploy from GitHub | Free plan |
 
 ## Run locally
 
-1. Create and activate a Python virtual environment in this project folder.
-2. Install dependencies with `pip install -r requirements.txt`.
-3. Run `python server.py`.
-4. Open `http://localhost:8001` and try a sample trip prompt.
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python server.py                   # or: uvicorn server:app --port 8001
+```
 
-No `.env` file or API key is required. Optional AI parsing is disabled by default; if you enable it, check the provider's current pricing and free-tier limits first. Keep any key in a local `.env` file and never commit it.
+Open http://localhost:8001 and try one of the example trips. No `.env` file or key is needed.
 
-The AI HTTPS request uses the `certifi` CA bundle so macOS Python installations without a configured OpenSSL certificate store can still verify the provider securely. Do not disable TLS certificate verification.
+### Optional settings (`.env` locally, Environment on Render)
 
-The provider request identifies itself with a TravelMate user-agent instead of Python's generic `Python-urllib` signature, which can be rejected by API gateways before the API key is checked.
+| Variable | Purpose |
+|---|---|
+| `SERPAPI_KEY` | Turns on "Check live prices" |
+| `LIVE_SEARCHES_PER_DAY` (8), `LIVE_CACHE_HOURS` (6) | Protect the free SerpApi quota |
+| `LIVE_RATE_PER_MINUTE` (2), `LIVE_RATE_PER_HOUR` (6), `LIVE_RATE_PER_DAY` (200) | Per-visitor limits for live prices |
+| `AI_ENABLED=true`, `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | Optional AI for Intake and for places outside the curated list |
+| `NOMINATIM_URL`, `OVERPASS_URL`, `OVERPASS_FALLBACK_URL`, `OSRM_URL` | Alternative map service endpoints |
 
-## Intake & Parser handoff
+Never commit `.env` or paste keys into code, issues or chat.
 
-`POST /api/intake` accepts `{"request":"..."}` and returns:
+## Deploy on Render
 
-- `trip_state.constraints`: origin, destination, dates, duration, budget/currency, interests, vibe, group size, pace, transport/stay preferences, dietary needs, and accessibility needs.
-- `trip_state.missing_info`: details the user should clarify.
-- `trip_state.clarifying_questions`: short, user-facing questions that resolve missing essentials or ambiguous dates.
-- `trip_state.assumptions`: defaults used by the agent.
-- `trip_state.intake_confidence`: the agent's confidence in the extracted details.
-- `trip_state.ready_for_planning`: whether origin, destination, trip length, and budget are present for the next agents.
-- `trip_state.agent_logs`: a trace entry from Intake & Parser.
+`render.yaml` is included. Create a new **Web Service** from this repo. It uses
+`pip install -r requirements.txt` as the build command and `uvicorn server:app --host 0.0.0.0 --port $PORT` as the
+start command, with the health check at `/api/status`. Add any optional variables under **Environment**. The free plan
+sleeps after inactivity, so open the site a minute before a demo.
 
-Pydantic validates the result before it becomes shared trip state. Local parsing handles common city names, origin/destination phrases, trip length, dates, budget/currency, group size, pace, interests, and basic travel preferences without sending the prompt to an AI service. Unknown or ambiguous essentials are returned as questions. Optional AI parsing can be enabled with `AI_ENABLED=true` and provider settings, but is not required for parts 1–3.
+## Tests
 
-## Transport & Stay handoff
+```bash
+pip install pytest
+python -m pytest -q
+```
 
-After intake identifies an origin and destination, the frontend calls `POST /api/transport-stay` with `{"trip_state": <TripState>}`. The agent geocodes the cities with OpenStreetMap Nominatim, gets a driving route from OSRM, and searches nearby named hotels, hostels, and guest houses through Overpass. It returns matched locations, route distance/time, stay candidates, and sample estimates. When Overpass has no named stays or times out, the UI offers a free OpenStreetMap accommodation search instead of inventing properties. Results are cached in process memory for six hours; Nominatim requests are spaced at least one second apart.
+172 tests cover parsing, routes and stays, every curated destination (no empty days), scheduling rules, the weather
+re-planner, budget rebalancing, follow-up tweaks, live prices and the OpenStreetMap fallback. Network services are
+mocked.
 
-Public map services do not provide live transport fares, room prices, or availability. Fare figures are demo-only INR formulas based on road distance (not mode-specific routes); nightly-stay figures are sample rates by lodging category. All prices are labeled as estimates, and stay listings are not confirmed bookable. The combined estimate uses the cheapest listed transport and stay and excludes food, activities, local travel, and fees. Public map services have usage limits and no production availability guarantee; Nominatim's app-wide one-request-per-second policy must be respected when hosting.
+## Project structure
 
-## Sightseeing & Route handoff
+```
+server.py                  FastAPI app: agent endpoints, coordinator, static site
+intake_agent.py            Agent 1: Intake & Parser
+trip_state.py              Shared TripState models
+rate_limit.py              Per-visitor limits for live prices
+agents/
+  transport_stay/          Agent 2: Transport & Stay
+  sightseeing.py           Agent 3: Sightseeing & Route (+ swap and day rebuild helpers)
+  sightseeing_models.py    Data models for places and day plans
+  weather.py               Agent 4: Weather
+  budget.py                Agent 5: Budget & Rebalancer
+  revise.py                Follow-up tweaks and selective re-runs
+  live_prices.py           Optional SerpApi flights and hotels
+  osm_services.py          Shared OpenStreetMap helpers and cache
+data/
+  attractions.json         49 curated destinations, 476 places
+  cities.json              129 Indian cities with coordinates and other spellings
+static/                    index.html, styles.css, app.js (no build step)
+tests/                     pytest suite
+docs/                      README screenshots
+DEMO.md                    2-minute demo script
+render.yaml                Render deployment
+```
 
-Once Transport & Stay returns, the frontend calls `POST /api/sightseeing`. The agent uses curated attractions in `data/attractions.json` for Delhi, Goa, Jaipur, Manali, and Mumbai. For other destinations it can use nearby named OpenStreetMap points of interest from Overpass, with the matched destination coordinates from the previous agent. It groups nearby activities by day, orders stops, respects trip pace and curated opening/closed days, and returns cost estimates. OSM entry fees and opening hours are not assumed to be free or verified; check them before visiting. If no place data is available, the UI marks generic fallback suggestions clearly.
+## Limits
 
-All five agents are connected in sequence; see below.
+- Transport fares and stay prices are estimates unless marked live. Always confirm before booking.
+- OpenStreetMap listings don't confirm availability or quality; hours and fees can change.
+- Forecasts reach 16 days ahead; later trips get forecasts closer to the date.
+- Free public map services can be slow or rate-limited; the app falls back and says so.
 
-## Render
+## Credits
 
-`render.yaml` defines a free web service for a later Render deploy. Connect the repository to Render and use the Blueprint configuration; no API key or secret environment variable is required for stages 1–3. The service listens on Render's `PORT`. Public map services can throttle or time out, so the app includes partial-result and map-search fallbacks.
-
-## Live flight and hotel prices (free)
-
-TravelMate can show **live Google Flights and Google Hotels prices** through [SerpApi](https://serpapi.com/pricing).
-The free plan gives 250 searches a month; one "Check live prices" click uses at most 2 (flights + hotels).
-
-1. Sign up at https://serpapi.com/users/sign_up (free, no card) and copy your API key from the dashboard.
-2. On Render → your service → **Environment**, add `SERPAPI_KEY` = your key, then redeploy.
-   Locally, put `SERPAPI_KEY=...` in your `.env` file. Never commit the key.
-
-How the free quota is protected (all optional environment variables):
-
-| Variable | Default | What it does |
-|---|---|---|
-| `LIVE_SEARCHES_PER_DAY` | 8 | Whole-app daily cap on SerpApi searches (8 × 30 ≈ 240/month) |
-| `LIVE_CACHE_HOURS` | 6 | Same route + dates within this time is answered from memory, free |
-| `LIVE_RATE_PER_MINUTE` / `LIVE_RATE_PER_HOUR` | 2 / 6 | Per-visitor limits on live checks |
-
-What is live and what is estimated:
-- **Live:** flights (Google Flights, round trip, price per person × travellers) and hotels (Google Hotels,
-  lowest rate, rooms assumed = travellers ÷ 2). Each result shows when it was fetched; prices can change.
-- **Estimated:** buses, trains and cars (no free live fare API exists for Indian buses/trains), map stays,
-  sightseeing costs. These are always labelled as estimates.
-- Without `SERPAPI_KEY` the app still works fully with estimates; the live button is hidden.
-
-Interactive page: edit days, travellers, budget, start date and pace in the trip brief and press
-**Update my plan**; tap any route or stay (estimated or live) to update the trip spend ring.
-
-Tests: `python3 -m pytest -q` (73 tests, no network).
-
-## All five agents + coordinator
-
-| # | Agent | Endpoint | Writes to TripState |
-|---|---|---|---|
-| 1 | Intake & Parser | `POST /api/intake` | `constraints`, `missing_info`, `assumptions` |
-| 2 | Transport & Stay | `POST /api/transport-stay` | `transport`, `stay` |
-| 3 | Sightseeing & Route | `POST /api/sightseeing` | `sightseeing` (days, activities, costs) |
-| 4 | Weather | `POST /api/weather` | `weather`, plus a `weather` badge on each day in `sightseeing` |
-| 5 | Budget & Rebalancer | `POST /api/budget` | `budget_ledger`, `budget_adjustments`, `selection` |
-| – | Coordinator (all five, in order) | `POST /api/plan` `{"request": "..."}` | everything above + `agent_logs` |
-| – | Follow-up tweaks | `POST /api/revise` `{"trip_state": ..., "message": "Cut 3,000"}` | edits + `rerun` list |
-
-Every agent appends human-readable lines to `agent_logs`; the page shows them live in the chat.
-
-**Budget & Rebalancer** (`agents/budget.py`, no AI or network) builds a ledger of transport, stay,
-activities and food (₹600 / ₹1,000 / ₹1,600 per person per day), then the buffer left. It starts from
-comfortable defaults (your preferred mode or train, a mid-priced stay, standard meals). If the plan is over
-the cap, it makes the least painful change first, one step at a time, until it fits:
-cheaper stay → cheaper route → budget meals → drop the priciest paid activity (each day's first stop is kept).
-Every swap is logged with the exact saving. Anything you tap on the page is locked and never swapped.
-If it still cannot fit, it says so instead of hiding it. If route or stay prices are missing, the total is marked incomplete.
-
-**Follow-up tweaks** (`agents/revise.py`) re-run only the agents a change affects:
-`Cut ₹3,000` / `budget 30k` → Budget only · `Make day 2 slower` → trims that day, Budget only ·
-`cheaper hotel`, `go by train`, `cheap food` → Budget only · `slower pace`, `add history` → Sightseeing + Budget ·
-`add a day`, `we are 5 people now` → Transport & Stay + Sightseeing + Budget.
-A message about a different destination starts a new trip. Editing the trip brief works the same way.
-
-Tests: `python3 -m pytest -q` (90 tests, no network).
-
-## Maps, swaps, undo and sharing
-
-- **Day map:** each day's stops appear as numbered pins on an OpenStreetMap map (Leaflet 1.9.4 from unpkg),
-  joined in visiting order, with your chosen stay as "S". If the map library can't load, a simple drawn
-  sketch of the stops is shown instead. Every stop, stay and day also has a Google Maps link (no key needed).
-- **Swap ideas:** tap an idea under "Swap ideas nearby" to put it into that day (`POST /api/swap`). If the day is
-  full for your pace, the last stop makes room and is offered back as an idea. The day is re-timed with
-  opening hours and lunch, then only the Budget agent re-runs.
-- **Undo:** every change (tweak, trip-brief edit, picked route or stay, swap, live prices) can be undone in one
-  tap. Undo restores the earlier plan instantly; no agent has to re-run.
-- **Share this plan:** the whole plan is compressed into the link itself (`#trip=...`), so there is no database,
-  nothing to expire, and Render restarts don't break it. Anyone opening the link can keep editing their copy.
-
-## Weather agent (free, no key)
-
-`agents/weather.py` gets a daily forecast from [Open-Meteo](https://open-meteo.com) (free for
-non-commercial use, no API key) for the destination's centre, then re-plans around rain. It runs after
-Sightseeing and before Budget, so the totals always match the final days.
-
-- A day counts as **wet** at a 60% or higher chance of rain, 5 mm or more of rain, or a storm.
-- First choice: **swap whole days** with a drier day that has fewer outdoor stops, which keeps each day in one area.
-- Then: **swap single stops**, an outdoor stop (beach, fort, viewpoint, trek, boat trip…) for an indoor one
-  (museum, temple, palace, market…) on a dry day, or move it to a dry day with room. Stops only move to a day
-  whose other stops are within 30 km, so nobody is sent across the state and back.
-- If nothing fits, it keeps the stop and says "carry an umbrella". Affected days are re-timed with the
-  Sightseeing planner (opening hours, lunch, pace).
-- Every decision goes to the chat, e.g. "Day 2 (85% chance of rain, 14 mm): swapped the plans for days 2 and 3…".
-- Needs a start date. Forecasts reach 16 days ahead: later trips get "check again closer to the trip",
-  and if Open-Meteo doesn't answer the plan stays as it was.
-
-## Destinations covered
-
-- **49 curated destinations, 476 places** in `data/attractions.json`, each with coordinates, area, approximate
-  entry fee for Indian visitors, best time of day and, where well known, opening hours and weekly closures.
-  Covers Rajasthan, the Himalaya, Kerala, Tamil Nadu, Karnataka, the Northeast, the metros, Andaman and more.
-- **Any other place** falls back to OpenStreetMap: well-known places first (those with a Wikipedia link), no
-  random restaurants or memorial stones, and interests rank places rather than filtering everything else out.
-  If coverage is thin and AI is configured (`AI_ENABLED=true`, `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`, the same
-  settings as Intake), the AI suggests places, which are checked on the map. Only then do general ideas appear.
-- **`data/cities.json`**: 129 Indian cities with coordinates and other spellings (Bombay, Vizag, Trivandrum…).
-  Intake uses it to recognise places, and Transport & Stay uses it before Nominatim, so routes work when the free
-  map services are busy and "Kochi" never becomes Kōchi, Japan. If the routing service is down, the road distance
-  is estimated (straight line + 30%) and labelled.
-- The day planner tries every order of a day's stops when one would miss its closing time, lets sunrise
-  trips (Tiger Hill, Varanasi boat ride) start early, and drops a stop you didn't ask for before one you did.
+Map data © OpenStreetMap contributors (ODbL). Forecasts by Open-Meteo. Live prices via SerpApi.
+Interface inspired by a Tubik Studio travel app concept on Dribbble.
